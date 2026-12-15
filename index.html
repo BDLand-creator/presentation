@@ -941,6 +941,7 @@ addEventListener('keydown', e => {
   if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); go(current + 1); }
   if (['ArrowLeft', 'PageUp'].includes(e.key)) go(current - 1);
   if (e.key === 'Home') go(0);
+  if (e.key === 'a' || e.key === 'A') launchAlien(pickTarget());
   if (e.key === 'Escape') hideCard();
 });
 
