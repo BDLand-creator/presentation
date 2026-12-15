@@ -220,7 +220,7 @@ document.getElementById('deckTitle').textContent = DECK.title;
 // ---------- Renderer / scène ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 // Mode fond d'écran / économiseur : ?mode=fond (sans HUD, défilement auto, rendu allégé)
-const FOND = new URLSearchParams(location.search).get('mode') === 'fond';
+const FOND = new URLSearchParams(location.search).get('mode') === 'fond' || location.hash === '#fond';
 const FOND_DELAY = (+new URLSearchParams(location.search).get('delay') || 8) * 1000;
 if (FOND) document.body.classList.add('fond');
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, FOND ? 1.5 : 2));
