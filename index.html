@@ -54,8 +54,14 @@
   #cNotif { display: none; margin: 0 0 12px; padding: 10px 12px; border: 1px solid; font-size: 16px; line-height: 1.3; color: #fff; }
   #cNotif.alert { border-color: #ff3b4d; background: rgba(255,59,77,.14); } #cNotif.action { border-color: #ff9f1a; background: rgba(255,159,26,.14); }
   #cNotif b { display: block; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px; margin-bottom: 4px; } #cNotif.alert b { color: #ff6b78; } #cNotif.action b { color: #ffb84d; }
-  #cDone { margin-top: 8px; background: rgba(255,159,26,.25); border: 1px solid #ff9f1a; color: #ffd08a; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px; padding: 5px 12px; cursor: pointer; }
+  #cDone { display: block; margin-top: 8px; background: rgba(255,159,26,.25); border: 1px solid #ff9f1a; color: #ffd08a; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px; padding: 5px 12px; cursor: pointer; }
   body.fond #cDone { display: none !important; }
+  #cNow { font-size: 19px; font-weight: 600; line-height: 1.25; }
+  #cNow.ok { color: #3dffb0; } #cNow.alert { color: #ff6b78; } #cNow.todo { color: #ffb84d; } #cNow.none { color: #7f93a8; font-weight: 500; }
+  #cActs { display: none; flex-direction: column; gap: 6px; margin: 0 0 12px; }
+  #cActs .act { display: block; text-align: left; text-decoration: none; background: rgba(78,240,255,.12); border: 1px solid var(--holo); color: #d4f6ff; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 1.5px; padding: 9px 12px; cursor: pointer; }
+  #cActs .act:hover { background: rgba(78,240,255,.28); }
+  body.fond #cActs { display: none !important; }
   #cClose { position: absolute; top: 8px; right: 14px; background: none; border: 0; color: var(--holo); font-size: 24px; cursor: pointer; }
   #cPil { font-family: 'Orbitron'; font-size: 10px; letter-spacing: 2px; opacity: .75; }
   #card h2 { font-family: 'Orbitron'; font-size: 20px; line-height: 1.2; color: #bff8ff; text-shadow: 0 0 10px var(--holo); margin: 10px 0 12px; text-transform: uppercase; }
@@ -104,7 +110,8 @@
   <h2 id="cName"></h2>
   <div class="c-tags"><span id="cLvl"></span><span id="cPar">◎ PARETO</span></div>
   <div id="cNotif"><b id="cNotifT"></b><span id="cNotifM"></span><button id="cDone">FAIT ✓</button></div>
-  <dl><dt>QUOI</dt><dd id="cQuoi"></dd><dt>COMMENT</dt><dd id="cComment"></dd><div id="cTimeRow"><dt>TIMEBOX</dt><dd id="cTime"></dd></div><dt>KPI</dt><dd id="cKpi" class="kpi"></dd><dt>SUIVI</dt><dd id="cSrc" style="font-size:13px;letter-spacing:1px"></dd></dl>
+  <div id="cActs"></div>
+  <dl><dt>QUOI</dt><dd id="cQuoi"></dd><dt>COMMENT</dt><dd id="cComment"></dd><div id="cTimeRow"><dt>TIMEBOX</dt><dd id="cTime"></dd></div><dt>ACTUEL</dt><dd id="cNow"></dd><dt>KPI</dt><dd id="cKpi" class="kpi"></dd><dt>SUIVI</dt><dd id="cSrc" style="font-size:13px;letter-spacing:1px"></dd></dl>
 </div>
 
 <script type="importmap">
@@ -127,6 +134,9 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 // Chiffres réels (HubSpot) : live.json est mis à jour toutes les heures ; valeurs par défaut si indisponible
 let LIVE = { asOf: '', refLabel: 'Novembre', refHeld: 25, refTarget: 40, curLabel: 'Décembre', curHeld: 2, curToHold: 2, showPct: 78, showHeld: 116, showBooked: 148, week: 'S50', callsAvg: 239, minAvg: 233, callsBySdr: { Corentin: 306, Estelle: 214, Adrien: 196 }, prevWeek: 'S49', heldPrevWeek: 4, heldWeek: 3, refBySdr: { Adrien: 9, Estelle: 9, Corentin: 7 } };
 try { const r = await fetch('live.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) LIVE = { ...LIVE, ...(await r.json()) }; } catch (e) {}
+// Données privées (Slack, Modjo, noms de prospects) : fichier jamais versionné, servi seulement par l'artifact privé
+try { const r = await fetch('live-private.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) LIVE = { ...LIVE, ...(await r.json()) }; } catch (e) {}
+LIVE = { demos: [], slack: {}, modjo: {}, coaching: {}, ...LIVE };
 const asOfTxt = LIVE.asOf ? new Date(LIVE.asOf).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '15/12';
 const refPct = Math.round(LIVE.refHeld / LIVE.refTarget * 100), curPct = Math.round(LIVE.curHeld / LIVE.refTarget * 100);
 const sdrs = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(' · ');
@@ -421,18 +431,96 @@ const RULES = [
   ['Taux de show-up', LIVE.showPct < 85, 'alert', `Show rate ${LIVE.showPct} % · cible 85 %`],
   ['Projection fin de mois', projected < expected * 0.8, 'alert', `Projection ${projected} / ${LIVE.refTarget} (${LIVE.curHeld} held + ${LIVE.curToHold} à tenir) · attendu ≈ ${Math.round(expected)} à ce stade`],
   ["Alerte baisse d'activité", lowSdr.length > 0, 'alert', `Sous 180 calls / sem. : ${lowSdr.map(([k, v]) => `${k} ${v}`).join(' · ')}`],
-  ['Rappel J-1 prospect', nDemos > 0, 'action', `${nDemos} démo(s) demain : envoyer l'email de rappel aujourd'hui`, dayKey],
-  ['Alerte démos non confirmées', nDemos + nToday > 0, 'action', `${nToday} démo(s) aujourd'hui, ${nDemos} demain : confirmer chaque démo avant J-1`, dayKey],
+  ['Rappel J-1 prospect', nDemos > 0 && LIVE.slack.alertJ1At !== dayKey, 'action', `${nDemos} démo(s) demain : envoyer l'email de rappel aujourd'hui`, dayKey],
+  ['Alerte démos non confirmées', nDemos + nToday > 0 && LIVE.slack.alertJ1At !== dayKey, 'action', `${nToday} démo(s) aujourd'hui, ${nDemos} demain : confirmer chaque démo avant J-1`, dayKey],
   ['Réallocation des leads', DOM >= 13 && DOM <= 16, 'action', "Point mi-mois (15 min) : comparer les pipes, réattribuer si un SDR est < 50 % de son objectif", monthKey],
   ['Reporting 1:1 Sheet', DOW === 1, 'action', 'Lundi : la Manager View doit être remplie avant 10 h', weekKey],
   ['Report hebdo manager', DOW === 1, 'action', 'Lundi : envoyer le report hebdo au manager (< 15 min)', weekKey],
-  ['Récap hebdo Slack', DOW === 5, 'action', 'Vendredi : clore la semaine avec le récap Slack', weekKey],
-  ['Leaderboard Slack', DOW >= 1 && DOW <= 5 && HR >= 17, 'action', 'Poster le classement booked / held avant 18 h', dayKey],
+  ['Récap hebdo Slack', DOW === 5 && LIVE.slack.recapAt !== dayKey, 'action', 'Vendredi : clore la semaine avec le récap Slack', weekKey],
+  ['Leaderboard Slack', DOW >= 1 && DOW <= 5 && HR >= 17 && LIVE.slack.morningAt !== dayKey, 'action', 'Poster le classement booked / held avant 18 h', dayKey],
   ['Bilan mensuel', DOM <= 7, 'action', `Clore le mois avant le 7 (il reste ${8 - DOM} j)`, monthKey],
   ['Analyse globale FR', DOM <= 7, 'action', `Mettre la Sheet à jour avant le 7 (il reste ${8 - DOM} j)`, monthKey],
   ['Objectifs mensuels', DOM <= 3, 'action', 'Début de mois : donner un objectif held + un objectif de compétence à chaque SDR', monthKey],
   ['Rituel fin de mois', DOM >= 25 || DOM <= 7, 'action', 'Sprint final du 25 au 7 : point quotidien sur le reste à faire', dayKey],
 ];
+// ---------- Valeurs actuelles (HubSpot + Slack + Modjo) affichées sur les planètes ----------
+const fd = d => d ? d.slice(8, 10) + '/' + d.slice(5, 7) : '—';
+const ageDays = d => d ? Math.floor((new Date(dayKey) - new Date(d.slice(0, 10))) / 864e5) : 999;
+const sdrL = Object.entries(LIVE.callsBySdr || {});
+const ini = k => k[0];
+const tag = LIVE.modjo.bySdr || {}, coach = LIVE.coaching || {};
+const tagTot = (LIVE.modjo.demo || 0) + (LIVE.modjo.positif || 0) + (LIVE.modjo.negatif || 0);
+const scoreMin = coach.scores ? Math.min(...Object.values(coach.scores)) : null;
+const VALUES = {};
+const setV = (n, short, long, st) => { VALUES[n] = { short, long, st }; };
+setV('Suivi booked / held', `${LIVE.heldWeek} / 10`, `${LIVE.week} : ${LIVE.heldWeek} démos held (cible ≥ 10 / sem.) · ${LIVE.prevWeek} : ${LIVE.heldPrevWeek}`, LIVE.heldWeek < 10 ? 'alert' : 'ok');
+setV('Projection fin de mois', `${projected} / ${LIVE.refTarget}`, `${LIVE.curLabel} : ${LIVE.curHeld} held + ${LIVE.curToHold} à tenir = ${projected} projetés sur ${LIVE.refTarget} (attendu ≈ ${Math.round(expected)} à ce stade)`, projected < expected * 0.8 ? 'alert' : 'ok');
+setV('Forecast fin de mois', `${projected} / ${LIVE.refTarget}`, `Forecast ${LIVE.curLabel} : ${projected} held projetés · ${LIVE.refLabel} clos : ${LIVE.refHeld} / ${LIVE.refTarget}`, projected < expected * 0.8 ? 'alert' : 'ok');
+setV('Taux de show-up', `${LIVE.showPct} %`, `Show rate ${LIVE.showPct} % (${LIVE.showHeld} held / ${LIVE.showBooked} bookées depuis juin) · cible 85 %`, LIVE.showPct < 85 ? 'alert' : 'ok');
+setV('Alerte démos non confirmées', `${nToday + nDemos} démo${nToday + nDemos > 1 ? 's' : ''}`, `${nToday} aujourd'hui · ${nDemos} demain · ${LIVE.demosJ2 || 0} après-demain · alerte J-1 Slack : ${LIVE.slack.alertJ1At ? 'envoyée le ' + fd(LIVE.slack.alertJ1At) : 'jamais détectée'}`, (nToday + nDemos) && LIVE.slack.alertJ1At !== dayKey ? 'todo' : 'ok');
+setV('Rappel J-1 prospect', `${nDemos} demain`, `${nDemos} démo(s) demain · ${nToday} aujourd'hui${LIVE.demos.length ? ' : ' + LIVE.demos.map(d => `${d.name} (${d.sdr}, ${fd(d.date)})`).join(' ; ') : ''}`, nDemos && LIVE.slack.alertJ1At !== dayKey ? 'todo' : 'ok');
+if (sdrL.length) {
+  setV('KPI individuels', sdrL.map(([k, v]) => ini(k) + v).join(' '), `Calls ${LIVE.week} : ` + sdrL.map(([k, v]) => `${k} ${v}`).join(' · ') + ` · moyenne ${LIVE.callsAvg} (cible 250+)`, LIVE.callsAvg < 250 ? 'alert' : 'ok');
+  setV("Alerte baisse d'activité", `min ${Math.min(...sdrL.map(x => x[1]))}`, `Calls ${LIVE.week} : plus bas ${sdrL.sort((a, b) => a[1] - b[1])[0][0]} (${sdrL[0][1]}) · seuil d'alerte 180`, lowSdr.length ? 'alert' : 'ok');
+}
+if (LIVE.refBySdr) setV('Objectifs mensuels', Object.entries(LIVE.refBySdr).map(([k, v]) => ini(k) + v).join(' '), `${LIVE.refLabel} clos par SDR : ` + Object.entries(LIVE.refBySdr).map(([k, v]) => `${k} ${v}`).join(' · '), null);
+if (tagTot) {
+  setV('Sélection calls Modjo', `${tagTot} tagués`, `Modjo ${LIVE.modjo.week || LIVE.week} : ${LIVE.modjo.demo || 0} Demo · ${LIVE.modjo.positif || 0} Positif · ${LIVE.modjo.negatif || 0} Négatif` + (Object.keys(tag).length ? ' · par SDR : ' + Object.entries(tag).map(([k, v]) => `${k} ${v}`).join(' · ') : '') + ' (cible 3 / SDR / sem.)', Object.values(tag).some(v => v < 3) ? 'alert' : 'ok');
+}
+if (coach.scores) {
+  setV('Notation avec la grille', `min ${scoreMin} %`, `Score global ${coach.week || ''} sur ${coach.noted || '?'} calls notés : ` + Object.entries(coach.scores).map(([k, v]) => `${k} ${v} %`).join(' · ') + ' (cible ≥ 70)', scoreMin < 70 ? 'alert' : 'ok');
+  setV('Classeur par SDR', `maj ${fd(coach.postedAt)}`, `Dernière mise à jour des classeurs : ${fd(coach.postedAt)}`, ageDays(coach.postedAt) > 8 ? 'alert' : 'ok');
+  setV("Banque d'objections", `+${coach.objectionsAdded || 0}`, `${coach.objectionsAdded || 0} objections ajoutées à la dernière analyse (${fd(coach.postedAt)})`, null);
+  setV('Biblio meilleurs calls', `+${coach.libAdded || 0}`, `${coach.libAdded || 0} call(s) de référence ajouté(s) à la dernière analyse (${fd(coach.postedAt)})`, null);
+  Object.entries(coach.programme || {}).forEach(([n, t]) => setV(n, 'à valider', `Proposé le ${fd(coach.postedAt)} : ${t}`, 'todo'));
+}
+if (LIVE.slack.planAt) setV("Plan d'action suivi", `dernier ${fd(LIVE.slack.planAt)}`, `Dernier plan d'action Slack : ${fd(LIVE.slack.planAt)} (il y a ${ageDays(LIVE.slack.planAt)} j) · cible : quotidien`, ageDays(LIVE.slack.planAt) > 3 ? 'alert' : 'ok');
+if (LIVE.slack.recapAt) setV('Récap hebdo Slack', `dernier ${fd(LIVE.slack.recapAt)}`, `Dernier récap #team-reptincel : ${fd(LIVE.slack.recapAt)} · cible : chaque vendredi`, ageDays(LIVE.slack.recapAt) > 8 ? 'alert' : 'ok');
+if (LIVE.slack.morningAt) setV('Leaderboard Slack', `Top 3 ${fd(LIVE.slack.morningAt)}`, `Dernier classement (Morning #team-reptincel) : ${fd(LIVE.slack.morningAt)}`, ageDays(LIVE.slack.morningAt) > 3 ? 'alert' : 'ok');
+// Alertes déduites des valeurs Slack / Modjo (chiffre ou rythme hors cible)
+[['Notation avec la grille', 'alert'], ['Classeur par SDR', 'alert'], ["Plan d'action suivi", 'alert'], ['Sélection calls Modjo', 'alert'], ['Leaderboard Slack', 'alert'], ['Récap hebdo Slack', 'alert']].forEach(([n]) => {
+  const v = VALUES[n]; if (v && v.st === 'alert') RULES.push([n, true, 'alert', v.long]);
+});
+// Boutons déclencheurs : ouvrir l'action (lien) et/ou copier le message prêt à coller
+const SHEET = 'https://docs.google.com/spreadsheets/d/1ddatTQHyllaPqWn4JbOAMpUClVqkp8FxyEWp-WDvS_U/edit#gid=';
+const SLACK_TEAM = 'https://slack.com/app_redirect?channel=C0AEKEL9QSJ';
+const HS_DEAL = id => 'https://app.hubspot.com/contacts/4960096/record/0-3/' + id;
+const CALLS_TXT = sdrL.length ? sdrL.slice().sort((a, b) => b[1] - a[1]).map(([k, v], i) => ['🥇', '🥈', '🥉'][i] + ' ' + k + ' : ' + v).join('\n') : '';
+const COPY = {
+  lead: `🏆 Leaderboard ${LIVE.week} — appels\n${CALLS_TXT}\n📅 Démos held ${LIVE.week} : ${LIVE.heldWeek} · ${LIVE.curLabel} : ${LIVE.curHeld} / ${LIVE.refTarget} (${LIVE.curToHold} à tenir)\nLet's go la team 💪`,
+  recap: `📅 Récap semaine ${LIVE.week}\n• Démos held : ${LIVE.heldWeek} (cible 10) · ${LIVE.curLabel} : ${LIVE.curHeld} / ${LIVE.refTarget}\n• Show rate : ${LIVE.showPct} % (cible 85 %)\n• Calls / SDR : ${LIVE.callsAvg} (cible 250+)\n${CALLS_TXT}\nBon week-end la team 🍻`,
+  rappel: `Bonjour,\n\nJe me permets de vous rappeler notre rendez-vous de démonstration Factorial demain. Pouvez-vous me confirmer votre présence ? Si besoin, nous pouvons le décaler d'un simple message.\n\nBelle journée,`,
+  baisse: `Point activité ${LIVE.week} : ${sdrL.map(([k, v]) => k + ' ' + v).join(' · ')} — seuil 180 calls / sem. Peux-tu me dire ce qui bloque et ce qu'on met en place dès aujourd'hui ?`,
+  objectifs: `🎯 Objectifs ${LIVE.curLabel} : chacun, 1 objectif de demos held + 1 objectif de compétence. Équipe : ${LIVE.refTarget} held. À valider en 1:1 cette semaine.`,
+};
+const demoBtns = () => LIVE.demos.map(d => ({ l: `Deal ${d.name} (${d.sdr}, ${fd(d.date)})`, url: HS_DEAL(d.id) }));
+const ACTIONS = {
+  'Suivi booked / held': [{ l: 'Ouvrir le suivi (Sheet)', url: SHEET + '125221874' }],
+  'Projection fin de mois': [{ l: 'Ouvrir la projection (Sheet)', url: SHEET + '1' }],
+  'Forecast fin de mois': [{ l: 'Ouvrir le forecast (Sheet)', url: SHEET + '1' }],
+  'Taux de show-up': [{ l: 'Ouvrir le show-up (Sheet)', url: SHEET + '509419964' }],
+  'Rappel J-1 prospect': [...demoBtns(), { l: 'Copier le message de rappel', copy: COPY.rappel }],
+  'Alerte démos non confirmées': [...demoBtns(), { l: 'Ouvrir les démos (Sheet)', url: SHEET + '379262578' }],
+  'Réallocation des leads': [{ l: 'Ouvrir le pipe par SDR (Sheet)', url: SHEET + '125221874' }],
+  'Reporting 1:1 Sheet': [{ l: 'Ouvrir la Manager View (Sheet)', url: SHEET + '125221874' }],
+  'Report hebdo manager': [{ l: 'Ouvrir les chiffres (Sheet)', url: SHEET + '125221874' }],
+  'Récap hebdo Slack': [{ l: 'Copier le récap + ouvrir Slack', copy: COPY.recap, url: SLACK_TEAM }],
+  'Leaderboard Slack': [{ l: 'Copier le classement + ouvrir Slack', copy: COPY.lead, url: SLACK_TEAM }],
+  'Bilan mensuel': [{ l: 'Ouvrir le bilan (Sheet)', url: SHEET + '1' }],
+  'Analyse globale FR': [{ l: 'Ouvrir l\'analyse (Sheet)', url: SHEET + '1' }],
+  'Objectifs mensuels': [{ l: 'Copier le message + ouvrir Slack', copy: COPY.objectifs, url: SLACK_TEAM }],
+  'Rituel fin de mois': [{ l: 'Ouvrir le suivi (Sheet)', url: SHEET + '1' }],
+  "Alerte baisse d'activité": [{ l: 'Copier le message + ouvrir Slack', copy: COPY.baisse, url: SLACK_TEAM }, { l: 'Ouvrir les calls (Sheet)', url: SHEET + '0' }],
+  'KPI individuels': [{ l: 'Ouvrir les KPI (Sheet)', url: SHEET + '0' }],
+  'Sélection calls Modjo': [{ l: 'Ouvrir Modjo', url: 'https://app.modjo.ai' }],
+  'Notation avec la grille': [{ l: 'Ouvrir le doc de coaching', url: 'https://claude.ai/artifact/Mo5o6wqyPEzU9TASDsQpCW' }],
+  'Classeur par SDR': [{ l: 'Ouvrir le doc de coaching', url: 'https://claude.ai/artifact/Mo5o6wqyPEzU9TASDsQpCW' }],
+  'Formation hebdo': [{ l: 'Ouvrir le programme proposé', url: 'https://claude.ai/artifact/Mo5o6wqyPEzU9TASDsQpCW' }],
+  'Role play objections': [{ l: 'Ouvrir le programme proposé', url: 'https://claude.ai/artifact/Mo5o6wqyPEzU9TASDsQpCW' }],
+  'Double écoute live': [{ l: 'Ouvrir le programme proposé', url: 'https://claude.ai/artifact/Mo5o6wqyPEzU9TASDsQpCW' }],
+  "Plan d'action suivi": [{ l: 'Ouvrir le plan d\'action (Sheet)', url: SHEET + '1347868969' }],
+};
+
 const IDX = {}; PILLARS.forEach((P, pi) => P.moyens.forEach((m, mi) => IDX[m[0]] = [pi, mi]));
 const ackGet = k => { try { return localStorage.getItem('ack:' + k) === '1'; } catch (e) { return false; } };
 const ackSet = k => { try { localStorage.setItem('ack:' + k, '1'); } catch (e) {} };
@@ -448,9 +536,11 @@ function computeAlerts() {
 }
 let ALERTS = computeAlerts();
 // Suivi de chaque moyen : chiffre HubSpot en direct, rappel calendrier, ou aucune donnée
-const SRC_LIVE = new Set(['Suivi booked / held', 'Projection fin de mois', 'Taux de show-up', 'Alerte démos non confirmées', 'Rappel J-1 prospect', 'KPI individuels', "Alerte baisse d'activité", 'Objectifs mensuels', 'Forecast fin de mois']);
+const SRC_HS = new Set(['Suivi booked / held', 'Projection fin de mois', 'Taux de show-up', 'Alerte démos non confirmées', 'Rappel J-1 prospect', 'KPI individuels', "Alerte baisse d'activité", 'Objectifs mensuels', 'Forecast fin de mois']);
+const SRC_MODJO = new Set(['Sélection calls Modjo']);
+const SRC_SLACK = new Set(['Notation avec la grille', 'Classeur par SDR', "Banque d'objections", 'Biblio meilleurs calls', 'Formation hebdo', 'Role play objections', 'Double écoute live', "Plan d'action suivi", 'Récap hebdo Slack', 'Leaderboard Slack']);
 const SRC_CAL = new Set(RULES.map(r => r[0]));
-const srcOf = name => SRC_LIVE.has(name) ? ['HUBSPOT EN DIRECT', '#3dffb0'] : SRC_CAL.has(name) ? ['RAPPEL CALENDRIER (fait / pas fait non suivi)', '#ffc04d'] : ['AUCUNE DONNÉE — À SUIVRE À LA MAIN', '#b8c7da'];
+const srcOf = name => SRC_HS.has(name) ? ['HUBSPOT EN DIRECT', '#3dffb0'] : SRC_MODJO.has(name) ? ['MODJO EN DIRECT (CALLS TAGUÉS)', '#3dffb0'] : SRC_SLACK.has(name) ? ['SLACK / MODJO (DERNIÈRE ANALYSE)', '#3dffb0'] : SRC_CAL.has(name) ? ['RAPPEL CALENDRIER (FAIT / PAS FAIT NON SUIVI)', '#ffc04d'] : ['AUCUNE DONNÉE — À SUIVRE À LA MAIN', '#b8c7da'];
 const alertCounts = pi => { let a = 0, c = 0; PILLARS[pi].moyens.forEach((_, mi) => { const x = ALERTS[pi + '-' + mi]; if (x) x.type === 'alert' ? a++ : c++; }); return [a, c]; };
 const badgeTex = type => {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -589,6 +679,12 @@ function makeLabel(text, color) {
   return sp;
 }
 
+const chipTex = (text, color) => {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 72; const g = c.getContext('2d');
+  g.fillStyle = 'rgba(2,12,24,.85)'; g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.roundRect(4, 8, 312, 56, 14); g.fill(); g.stroke();
+  g.fillStyle = color; g.textAlign = 'center'; let sz = 40; do { g.font = `700 ${sz}px Rajdhani, sans-serif`; sz -= 2; } while (g.measureText(text).width > 290 && sz > 14);
+  g.fillText(text, 160, 50); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
 const planets = [], texCache = {};
 const orbitVec = new THREE.Vector3();
 const orbitPos = (ang, out) => out.set(Math.cos(ang) * ORB_R, 0, Math.sin(ang) * ORB_R).applyAxisAngle(new THREE.Vector3(1, 0, 0), TILT);
@@ -615,8 +711,9 @@ PILLARS.forEach((P, pi) => {
     const label = makeLabel(m[0], lv.c); label.position.set(0, -(r + 14), 0); grp.add(label);
     const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: BADGE.alert, transparent: true, depthTest: false, depthWrite: false }));
     badge.scale.setScalar(r * 1.9); badge.position.set(r * 1.25, r * 1.25, 0); badge.renderOrder = 11; badge.visible = false; grp.add(badge);
+    const chip = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false })); chip.renderOrder = 12; chip.visible = false; chip.position.set(0, r + 12, 0); chip.scale.set(80, 18, 1); grp.add(chip);
     sys.add(grp);
-    const p = { grp, mesh, glow, ring, label, badge, pi, mi, m, r, ang0: mi / 8 * Math.PI * 2 + pi, baseGlow: new THREE.Color(lv.c) };
+    const p = { grp, mesh, glow, ring, label, badge, chip, pi, mi, m, r, ang0: mi / 8 * Math.PI * 2 + pi, baseGlow: new THREE.Color(lv.c) };
     mesh.userData.planet = p; planets.push(p);
   });
 });
@@ -626,6 +723,13 @@ function applyAlerts() {
     p.badge.visible = !!a;
     if (a) p.badge.material.map = BADGE[a.type];
     p.glow.material.color.set(a ? (a.type === 'alert' ? '#ff3b4d' : '#ff9f1a') : p.baseGlow);
+    const v = VALUES[p.m[0]];
+    if (v) {
+      const st = a ? (a.type === 'alert' ? 'alert' : 'todo') : (v.st === 'alert' ? 'alert' : v.st === 'todo' ? 'todo' : 'ok');
+      const col = st === 'alert' ? '#ff6b78' : st === 'todo' ? '#ffb84d' : '#3dffb0';
+      if (p.chip.material.map) p.chip.material.map.dispose();
+      p.chip.material.map = chipTex(v.short, col); p.chip.material.needsUpdate = true; p.chip.visible = true;
+    } else p.chip.visible = false;
   });
   const total = Object.keys(ALERTS).length; const el = document.getElementById('alertCount');
   if (el) { el.textContent = total; el.style.color = total ? '#ff5a5a' : '#fff'; }
@@ -648,8 +752,20 @@ function showCard(p) {
   document.getElementById('cTime').textContent = time; document.getElementById('cTimeRow').style.display = time ? '' : 'none';
   document.getElementById('cKpi').textContent = kpi;
   const al = ALERTS[p.pi + '-' + p.mi], nb = document.getElementById('cNotif');
-  nb.style.display = al ? '' : 'none';
+  nb.style.display = al ? 'block' : 'none';
   if (al) { nb.className = al.type; document.getElementById('cNotifT').textContent = al.type === 'alert' ? '⚠ CHIFFRE HORS CIBLE' : '⏰ ACTION À FAIRE'; document.getElementById('cNotifM').textContent = al.msg; document.getElementById('cDone').style.display = al.key ? '' : 'none'; }
+  const v = VALUES[name], now = document.getElementById('cNow');
+  now.className = v ? (al ? (al.type === 'alert' ? 'alert' : 'todo') : (v.st || 'ok')) : 'none';
+  now.textContent = v ? v.long : 'Pas de donnée automatique : à suivre à la main';
+  const ac = document.getElementById('cActs'); ac.innerHTML = '';
+  const btns = ACTIONS[name] || [];
+  btns.forEach(b => {
+    const el = document.createElement(b.url && !b.copy ? 'a' : 'button'); el.className = 'act'; el.textContent = '▶ ' + b.l.toUpperCase();
+    if (b.url && !b.copy) { el.href = b.url; el.target = '_blank'; el.rel = 'noopener'; }
+    else el.onclick = async () => { try { await navigator.clipboard.writeText(b.copy); el.textContent = '✓ COPIÉ — COLLE LE MESSAGE'; } catch (e) { prompt('Copie ce message :', b.copy); } if (b.url) window.open(b.url, '_blank', 'noopener'); };
+    ac.appendChild(el);
+  });
+  ac.style.display = btns.length && (al || v) ? 'flex' : 'none';
   const [st, sc] = srcOf(name); const se = document.getElementById('cSrc'); se.textContent = st; se.style.color = sc;
   cardEl.classList.add('open');
 }
