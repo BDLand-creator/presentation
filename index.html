@@ -46,6 +46,9 @@
   .scanline { inset: 0; background: repeating-linear-gradient(0deg, rgba(78,240,255,.025) 0 1px, transparent 1px 3px); mix-blend-mode: screen; }
 
   /* Boot sequence */
+  body.fond .hud, body.fond #boot { display: none; }
+  body.fond canvas { pointer-events: none; cursor: none; }
+  body.fond { cursor: none; }
   #boot { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Orbitron'; transition: opacity 1s; }
   #boot .ring { width: 120px; height: 120px; border: 3px solid var(--holo-dim); border-top-color: var(--holo); border-radius: 50%; animation: spin 1s linear infinite; box-shadow: 0 0 30px var(--holo-dim); }
   #boot p { margin-top: 28px; letter-spacing: 5px; font-size: 13px; }
@@ -74,8 +77,8 @@
 
 <script type="importmap">
 { "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/examples/jsm/"
 } }
 </script>
 
@@ -109,7 +112,11 @@ document.getElementById('deckTitle').textContent = DECK.title;
 
 // ---------- Renderer / scène ----------
 const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+// Mode fond d'écran / économiseur : ?mode=fond (sans HUD, défilement auto, rendu allégé)
+const FOND = new URLSearchParams(location.search).get('mode') === 'fond';
+const FOND_DELAY = (+new URLSearchParams(location.search).get('delay') || 14) * 1000;
+if (FOND) document.body.classList.add('fond');
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, FOND ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 container.appendChild(renderer.domElement);
@@ -425,6 +432,7 @@ function animate() {
   frames++; if (t - last >= 1) { document.getElementById('fps').textContent = frames; frames = 0; last = t; }
 }
 animate();
+if (FOND) setInterval(() => { if (current >= 0 && !document.hidden) go(current + 1); }, FOND_DELAY);
 setInterval(() => document.getElementById('clock').textContent = new Date().toLocaleTimeString('fr-FR'), 1000);
 
 addEventListener('resize', () => {

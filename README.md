@@ -12,7 +12,8 @@ Présentation interactive façon **interface holographique futuriste** : un holo
 - **Effet néon** : bloom lumineux, lignes de scan, coins HUD, horloge et compteur FPS
 - **Séquence de démarrage** animée
 - **Responsive** : fonctionne sur ordinateur, tablette et mobile
-- **Zéro installation** : un seul fichier HTML, Three.js chargé depuis un CDN
+- **Hors ligne** : Three.js est embarqué dans `vendor/` (plus de CDN)
+- **Mode fond** : `?mode=fond` → sans HUD, défilement automatique des slides (`&delay=14` pour la durée en s)
 
 ## 🎮 Contrôles
 
@@ -45,6 +46,14 @@ const DECK = {
 - `stats` : jusqu'à 3 chiffres clés `[valeur, libellé]` (remplace `lines`)
 - Le nombre de slides est libre : le cercle s'adapte automatiquement
 
+## 🖥️ Fond d'écran / économiseur d'écran (macOS)
+
+```bash
+./mac/install.sh
+```
+
+Installe un petit serveur local (lancé à la connexion), Plash (fond d'écran animé) et WebViewScreenSaver (économiseur) sur `http://localhost:8765/?mode=fond`. Désinstaller : `./mac/uninstall.sh`. Pour appliquer une modification de contenu, relancer `install.sh`.
+
 ## 🌍 Mettre en ligne (GitHub Pages)
 
 1. **Settings** → **Pages**
@@ -63,5 +72,7 @@ const DECK = {
 ```
 presentation/
 ├── index.html   # La présentation complète
+├── vendor/      # Three.js embarqué
+├── mac/         # install.sh / uninstall.sh (fond d'écran + économiseur)
 └── README.md
 ```
