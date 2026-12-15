@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Présentation — HUD holographique</title>
+<title>Mandala Team Lead SDR — HUD holographique</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet" />
 <style>
@@ -45,6 +45,24 @@
 
   .scanline { inset: 0; background: repeating-linear-gradient(0deg, rgba(78,240,255,.025) 0 1px, transparent 1px 3px); mix-blend-mode: screen; }
 
+  /* Fiche détail d'un moyen */
+  #card { position: fixed; top: 50%; right: 40px; width: 340px; transform: translate(30px, -50%); opacity: 0; pointer-events: none; z-index: 20; transition: .35s;
+    background: linear-gradient(180deg, rgba(4,28,40,.94), rgba(1,10,22,.92)); border: 1px solid var(--holo); box-shadow: 0 0 30px rgba(78,240,255,.25); padding: 22px 24px 24px;
+    clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); }
+  #card.open { opacity: 1; transform: translate(0, -50%); pointer-events: auto; }
+  #cClose { position: absolute; top: 8px; right: 14px; background: none; border: 0; color: var(--holo); font-size: 24px; cursor: pointer; }
+  #cPil { font-family: 'Orbitron'; font-size: 10px; letter-spacing: 2px; opacity: .75; }
+  #card h2 { font-family: 'Orbitron'; font-size: 20px; line-height: 1.2; color: #bff8ff; text-shadow: 0 0 10px var(--holo); margin: 10px 0 12px; text-transform: uppercase; }
+  .c-tags { display: flex; gap: 8px; margin-bottom: 14px; }
+  .c-tags span { font-family: 'Orbitron'; font-size: 10px; letter-spacing: 2px; padding: 3px 9px; border: 1px solid; }
+  #cPar { color: #ff5ad1; border-color: #ff5ad1; }
+  #card dt { font-family: 'Orbitron'; font-size: 10px; letter-spacing: 3px; opacity: .6; margin-top: 12px; }
+  #card dd { font-size: 17px; line-height: 1.3; color: #d4f6ff; margin-top: 3px; }
+  #card dd.kpi { color: #ffc04d; font-weight: 600; font-size: 19px; }
+  body.fond #card { pointer-events: none; right: 60px; width: 380px; }
+  body.fond #card dd { font-size: 19px; }
+  @media (max-width: 700px) { #card { width: calc(100% - 24px); right: 12px; top: auto; bottom: 80px; transform: translateY(30px); } #card.open { transform: none; } }
+
   /* Boot sequence */
   body.fond .hud, body.fond #boot { display: none; }
   body.fond canvas { pointer-events: none; cursor: none; }
@@ -72,8 +90,15 @@
 <div class="hud hud-status">SYS <span>EN LIGNE</span><br>RENDU <span id="fps">--</span> FPS<br>MODULES <span id="modCount">--</span></div>
 <div class="hud hud-clock"><span id="clock">--:--:--</span><br>SECTEUR <span>VOIE LACTÉE</span></div>
 <div class="hud hud-counter"><span id="cur">01</span><small> / <span id="tot">--</span></small></div>
-<div class="hud hud-help">← → / ESPACE : naviguer<br>GLISSER : tourner à 360°<br>MOLETTE : zoom · CLIC : ouvrir un panneau</div>
+<div class="hud hud-help">← → : piliers · CLIC PLANÈTE : fiche du moyen<br>GLISSER : tourner · MOLETTE : zoom<br><b style="color:#3dffb0">● AUTO</b> &nbsp;<b style="color:#ffc04d">● SEMI</b> &nbsp;<b style="color:#b8c7da">● MANUEL</b> &nbsp;<b style="color:#ff5ad1">◎ PARETO</b></div>
 <div class="hud hud-nav"><button id="prev">◀ PRÉC.</button><div class="dots" id="dots"></div><button id="next">SUIV. ▶</button></div>
+
+<div id="card"><button id="cClose" aria-label="Fermer">×</button>
+  <div class="c-top"><span id="cPil"></span></div>
+  <h2 id="cName"></h2>
+  <div class="c-tags"><span id="cLvl"></span><span id="cPar">◎ PARETO</span></div>
+  <dl><dt>QUOI</dt><dd id="cQuoi"></dd><dt>COMMENT</dt><dd id="cComment"></dd><div id="cTimeRow"><dt>TIMEBOX</dt><dd id="cTime"></dd></div><dt>KPI</dt><dd id="cKpi" class="kpi"></dd></dl>
+</div>
 
 <script type="importmap">
 { "imports": {
@@ -92,18 +117,99 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 /* =========================================================
    CONTENU — modifie uniquement ce bloc pour changer les slides
    ========================================================= */
-const DECK = {
-  title: 'PRÉSENTATION',
-  slides: [
-    { tag: 'INTRO',     title: 'Bienvenue',          lines: ['Une présentation holographique', 'navigable à 360°', 'sur fond de galaxie'] },
-    { tag: 'CONTEXTE',  title: 'Le contexte',        lines: ['Où en est-on aujourd\'hui ?', 'Les enjeux principaux', 'Ce qui doit changer'] },
-    { tag: 'PROBLÈME',  title: 'Le problème',        lines: ['Point de friction n°1', 'Point de friction n°2', 'Impact mesuré'] },
-    { tag: 'SOLUTION',  title: 'La solution',        lines: ['Approche proposée', 'Fonctionnement en 3 étapes', 'Pourquoi maintenant'] },
-    { tag: 'DONNÉES',   title: 'Les chiffres',       stats: [['+42%', 'Croissance'], ['3x', 'Productivité'], ['98%', 'Satisfaction']] },
-    { tag: 'ROADMAP',   title: 'Prochaines étapes',  lines: ['Phase 1 — Lancement', 'Phase 2 — Déploiement', 'Phase 3 — Accélération'] },
-    { tag: 'FIN',       title: 'Merci',              lines: ['Questions ?', '', 'github.com/BDLand-creator/presentation'] },
-  ],
+// Niveau d'automatisation : A = automatisé · S = semi-auto (l'IA prépare, tu valides) · M = manuel
+// Moyen = [nom, niveau, pareto(1/0), QUOI, COMMENT, TIMEBOX, KPI]
+const OBJECTIF = {
+  title: 'Mandala Team Lead SDR',
+  big: '100 % des démos held', sub: 'chaque mois · 8 piliers · 64 moyens',
+  stats: [['26 / 40', 'Novembre held · 65 %'], ['93 %', 'Atteinte 2026 · T3 100 %'], ['80 → 85 %', 'Show rate']],
+  chips: ['Décideur joint 13 → 15 %', 'Connecté → booké 9,7 → 12 %', 'Calls / held 97 → 80', 'Calls / SDR / sem. 257 → 250+'],
+  note: 'Réf. : HubSpot depuis le 1er juin 2026 · 6 automatisés (9 %) · 21 semi-auto (33 %) · 37 manuels (58 %)',
 };
+const PILLARS = [
+  { name: 'Pilotage pipe', kpi: 'Réf. nov. : 26 / 40 held / mois', moyens: [
+    ['Suivi booked / held', 'A', 1, "Voir chaque jour où en est l'équipe par rapport à l'objectif.", 'Cockpit SDR branché sur HubSpot ; held = passage de Meeting Booked à Discovery.', '', 'Cible : ≥ 10 held / sem. équipe · réf. S49 : 7'],
+    ['Projection fin de mois', 'S', 0, 'Estimer le held final, démos jusqu\'au 7 incluses.', 'Démos bookées × taux de show-up par SDR ; tu ajustes selon le contexte.', '', 'Cible : écart forecast / réel ≤ 10 %'],
+    ['Alerte démos non confirmées', 'M', 1, 'Repérer les démos à risque de no-show.', 'Workflow HubSpot : alerte Slack si pas de confirmation 24 h avant la démo.', '', 'Cible : 100 % des démos confirmées à J-1'],
+    ['Taux de show-up', 'M', 0, 'Mesurer held ÷ booked pour chaque SDR.', 'Rapport HubSpot hebdo envoyé automatiquement le lundi matin.', '', 'Réf. 80 % (177/222) → cible 85 %'],
+    ['Radar lost et deals', 'S', 0, 'Savoir quels deals sont perdus ou vont sortir.', 'Skill Radar Pipe : résumé quotidien des notes Modjo et des lost.', '', 'Cible : 0 deal chaud perdu sans relance'],
+    ['Rappel J-1 prospect', 'M', 1, 'Réduire les no-shows côté prospect.', 'Séquence HubSpot : email de rappel la veille avec le lien de la démo.', '', 'Réf. no-show / report 32 % → cible ≤ 20 %'],
+    ['Réallocation des leads', 'M', 1, 'Redonner du volume au SDR en retard.', 'À mi-mois, tu compares les pipes et tu réattribues des comptes chauds.', '15 min le 15 du mois', 'Déclencheur : SDR < 50 % de son objectif au 15'],
+    ['Point pipe avec les AE', 'M', 1, 'Aligner la qualité des démos et les attentes des AE.', '20 min par semaine : held, no-shows, et feedback sur la qualification.', '20 min par semaine', 'Cible : ≥ 90 % des démos jugées qualifiées'],
+  ] },
+  { name: 'Coaching calls', kpi: 'Score grille ≥ 70 / 100', moyens: [
+    ['Sélection calls Modjo', 'S', 0, 'Isoler les calls utiles à écouter.', "Les SDR taguent Démo / Positif / Négatif ; l'agent les récupère seul.", '', 'Cible : 3 calls tagués / SDR / sem.'],
+    ['Notation avec la grille', 'S', 0, 'Évaluer chaque call de façon homogène.', 'Skill coaching : grille qualification, conduite d\'appel, diagnostic.', '', 'Cible : score grille ≥ 70 / 100'],
+    ['Classeur par SDR', 'S', 0, "Garder l'historique des notes de chaque SDR.", "L'agent met à jour un classeur par SDR après chaque analyse.", '', 'Cible : mis à jour 100 % des semaines'],
+    ['Synthèse des écarts', 'S', 0, 'Trouver les 2 ou 3 erreurs qui reviennent.', "L'IA résume la semaine ; tu choisis les priorités.", '', 'Cible : 2 à 3 priorités max / sem.'],
+    ['Prépa formation hebdo', 'S', 0, 'Préparer un atelier ciblé sur les écarts.', "L'IA propose extraits de calls et exercices ; tu valides, il se déroule.", '30 min', 'Cible : prête la veille, 2 extraits réels'],
+    ['Formation hebdo', 'M', 1, 'Corriger les écarts en équipe.', '45 min : un bon et un mauvais extrait, puis mise en pratique.', '45 min', 'Réf. calls > 3 min : 6 % → cible 10 %'],
+    ['Role play objections', 'M', 1, 'Ancrer les bonnes réponses aux objections.', 'En binômes, 3 objections tirées des vrais calls, rôles inversés.', '30 min par semaine', 'Cible : 3 objections / binôme / sem.'],
+    ['Double écoute live', 'M', 1, 'Corriger en situation réelle.', "Tu écoutes une session d'appels en direct et tu débriefes à chaud.", '45 min par SDR, en rotation', 'Cible : 1 session / SDR / sem.'],
+  ] },
+  { name: '1:1 et suivi', kpi: '100 % des SDR à ≥ 100 % de leur objectif', moyens: [
+    ['Reporting 1:1 Sheet', 'A', 0, "Avoir les chiffres de chaque SDR avant le 1:1.", 'Tâche programmée du lundi qui remplit la Manager View.', '', 'Cible : rempli chaque lundi avant 10 h'],
+    ['KPI individuels', 'A', 0, 'Suivre activité et résultats par SDR.', 'Calls, connexions, booked et held mis à jour depuis HubSpot.', '', 'Réf. S49 : 257 calls · 243 min / SDR / sem.'],
+    ["Alerte baisse d'activité", 'S', 0, 'Détecter tôt un SDR qui décroche.', "Alerte si l'activité passe sous 70 % de sa moyenne sur 3 jours.", '', 'Seuil : < 180 calls / sem. (70 % de 257)'],
+    ['Prépa du 1:1', 'S', 0, 'Arriver au 1:1 avec des sujets concrets.', "L'IA résume pipe, calls et notes ; tu retiens 2 sujets.", '15 min par SDR', 'Cible : 15 min de prépa max'],
+    ["Plan d'action suivi", 'S', 0, 'Transformer le 1:1 en engagements.', "Actions notées dans la Sheet, l'IA rappelle les échéances.", '', 'Cible : ≥ 80 % des actions tenues'],
+    ['1:1 hebdo', 'M', 0, 'Coacher et écouter chaque SDR.', '30 min : chiffres, une compétence à travailler, blocages, moral.', '30 min, cadre à ne pas compresser', 'Cible : 1 / SDR / sem., 0 annulé'],
+    ['Objectifs mensuels', 'M', 0, 'Donner une cible claire à chaque SDR.', "Début de mois : un objectif held et un objectif de compétence.", '', 'Réf. nov. : Adrien 12 · Estelle 10 · Corentin 4'],
+    ['Feedback rapide', 'M', 0, 'Renforcer les bons comportements.', "Message direct le jour même dès qu'un call ou une démo est réussi.", '', 'Cible : ≥ 2 feedbacks / SDR / sem.'],
+  ] },
+  { name: 'Prospection', kpi: 'Décideur joint 13 % → 15 %', moyens: [
+    ['Enrichissement Lusha', 'M', 0, 'Avoir des numéros et emails fiables.', 'Enrichissement automatique des nouveaux contacts HubSpot via Lusha.', '', 'Cible : ≥ 80 % des contacts avec mobile'],
+    ["Signaux d'intention", 'M', 1, 'Appeler les comptes au bon moment.', 'Signaux Lusha (recrutement, levée, visite du site) poussés aux SDR.', '', 'Cible : 20 comptes à signal / SDR / sem.'],
+    ['Qualification des viviers', 'S', 1, 'Ne garder que les comptes appelables.', 'Skill lead-qualifier ; tu valides la liste finale.', '30 min par session de 20 comptes', 'Cible : 20 comptes / session, 0 doublon'],
+    ['Account mapping', 'A', 0, 'Préparer les comptes stratégiques.', "Skill account-mapper : décideurs, historique, angles d'attaque.", '', 'Cible : 5 comptes clés / SDR / sem.'],
+    ['Plan de chasse', 'S', 1, 'Cibler les secteurs qui convertissent.', 'Sheet Plan de chasse 12 mois mise à jour avec les closed won.', '1 h par mois, créneau fixe', 'Cible : ≥ 60 % des calls sur les secteurs du mois'],
+    ['Nettoyage CRM', 'M', 0, 'Éviter doublons et comptes morts.', 'Audit IA des données HubSpot ; tu corriges ou fusionnes.', '30 min par semaine, créneau fixe', 'Cible : 0 deal chaud passé en Lost par erreur'],
+    ['Répartition des comptes', 'M', 0, 'Équilibrer le potentiel entre SDR.', "Chaque mois, répartition par secteur et taille d'entreprise.", '', 'Réf. ~190 deals reçus / sem. → 100 % travaillés'],
+    ['Call blitz', 'M', 0, "Créer un pic d'activité.", '1 h de calls en équipe sur une liste ciblée, classement en live.', '', 'Cible : ≥ 1 démo bookée / blitz'],
+  ] },
+  { name: 'Enablement', kpi: 'Connecté → booké 9,7 % → 12 %', moyens: [
+    ['Séquences emails', 'S', 0, 'Avoir des séquences prêtes par persona.', 'Le skill cold-email génère ; tu valides le ton et le positionnement.', '', 'Cible : ≥ 5 % de réponse'],
+    ['Emails personnalisés', 'S', 0, 'Relancer les comptes chauds.', "L'IA lit les derniers échanges et rédige ; le SDR relit et envoie.", '', 'Cible : ≥ 10 % de réponse'],
+    ['Battle cards', 'S', 0, 'Répondre face aux concurrents.', "L'IA compile web et calls ; tu valides les arguments.", '1 h par mois, créneau fixe', 'Couvre Lucca, PayFit, Eurécia, Octime, Kelio, mySilae'],
+    ["Banque d'objections", 'M', 1, 'Centraliser les meilleures réponses.', 'Extraites des calls Modjo positifs, classées par objection.', '', 'Cible : top 10 objections couvertes'],
+    ['Pitch « IA pour le business »', 'M', 0, 'Aligner le discours sur le nouveau positionnement.', 'Script court validé avec le marketing, répété en équipe.', '', 'Cible : 100 % des SDR certifiés'],
+    ['Frameworks cold email', 'M', 0, 'Donner une structure commune aux emails.', '3 modèles : objet court, contexte, valeur, CTA démo 15 min.', '', 'Réf. : PAS, ACCA, SCQ par persona'],
+    ['Nomenclature HubSpot', 'M', 0, 'Fiabiliser les données du CRM.', "Règles de nommage et champs obligatoires partagés à l'équipe.", '', 'Cible : 100 % des tâches au bon format'],
+    ['MAJ des assets', 'M', 0, 'Garder les supports à jour.', "Revue mensuelle : retirer l'obsolète, ajouter les nouveautés produit.", '1 h par mois, créneau fixe', 'Cible : revue 1 fois / mois'],
+  ] },
+  { name: 'Reporting', kpi: 'Forecast fiable à ± 10 %', moyens: [
+    ['Funnel de conversion', 'M', 0, 'Voir booked → held → closed won.', 'Rapport HubSpot automatique par SDR et par source.', '', 'Réf. call → booké 1,29 % · → held 1,03 %'],
+    ['Analyse globale FR', 'S', 0, 'Comprendre la performance du marché FR.', "Sheet Analyse globale FR alimentée par l'IA ; tu commentes.", '', 'Cible : à jour le 7 de chaque mois'],
+    ['Report hebdo manager', 'M', 0, 'Informer ton manager sans y passer 1 h.', "L'IA rédige depuis le Cockpit ; tu ajoutes le contexte.", '15 min', 'Cible : envoyé le lundi, < 15 min'],
+    ['Bilan mensuel', 'M', 0, 'Clore le mois au 7.', "L'IA compile résultats vs objectif ; tu écris les enseignements.", '45 min', 'Réf. 2026 : 93 % d\'atteinte · T3 100 %'],
+    ['Secteurs gagnants', 'M', 0, 'Savoir où concentrer la chasse.', 'Analyse des closed won par secteur sur HubSpot, chaque mois.', '', 'Cible : top 3 secteurs par win rate'],
+    ['Forecast fin de mois', 'S', 0, 'Annoncer un chiffre fiable.', 'Projection automatique ; tu ajustes selon les démos à risque.', '', 'Réf. nov. : 26 / 40 · cible écart ≤ 10 %'],
+    ['Remontée des besoins', 'M', 0, 'Faire remonter la réalité du terrain.', 'Objections et demandes produit partagées avec le marketing chaque mois.', '20 min par mois', 'Cible : 1 synthèse / mois au marketing'],
+    ['Présentation résultats', 'M', 0, "Rendre visible le travail de l'équipe.", '10 min en réunion : chiffres, victoires, prochaines priorités.', '10 min', 'Cible : 1 fois / mois en réunion'],
+  ] },
+  { name: 'Onboarding', kpi: 'SDR autonome en 4 semaines', moyens: [
+    ['Quiz produit', 'S', 0, 'Vérifier les connaissances produit.', 'Quiz Factorial Academy, corrigé et noté automatiquement.', '', 'Cible : ≥ 80 % de bonnes réponses'],
+    ['Simulations calls IA', 'S', 0, "S'entraîner sans brûler de leads.", 'Prospect simulé par IA, feedback automatique après chaque appel.', '', 'Cible : 10 simulations avant le 1er call'],
+    ['Parcours onboarding', 'S', 0, 'Rendre un SDR autonome en 4 semaines.', 'Parcours Academy semaine par semaine ; tu valides chaque étape.', '', 'Cible : autonome en semaine 4'],
+    ['Biblio meilleurs calls', 'M', 0, 'Montrer des exemples concrets.', 'Calls Modjo tagués Positif, classés par situation.', '', 'Cible : 1 call de référence / objection'],
+    ['Suivi des compétences', 'S', 0, 'Mesurer la montée en compétence.', "Notes de la grille d'évaluation suivies semaine après semaine.", '', 'Cible : +10 pts de score grille / mois'],
+    ['Shadowing', 'M', 0, 'Apprendre en écoutant les meilleurs.', "2 h par semaine à écouter les calls d'un SDR senior.", '2 h / semaine, le 1er mois', 'Cible : 2 h / sem. le 1er mois'],
+    ['Certification pitch', 'M', 0, "Valider qu'il est prêt à appeler.", 'Pitch et 3 objections jouées devant toi avant le premier call.', '', 'Cible : validée avant le 1er call'],
+    ['Parrainage', 'M', 0, 'Donner un référent au quotidien.', 'Un SDR senior répond à ses questions le premier mois.', '', 'Réf. ramp-up : 4 held le 1er mois'],
+  ] },
+  { name: 'Animation', kpi: '3 SDR actifs sur 3, 0 départ', moyens: [
+    ['Leaderboard Slack', 'A', 0, "Créer de l'émulation.", 'Classement booked / held posté chaque jour dans #team-reptincel.', '', 'Cible : posté chaque jour à 18 h'],
+    ['Message démo bookée', 'M', 0, 'Célébrer chaque victoire.', 'Workflow HubSpot → Slack à chaque deal en Meeting Booked.', '', 'Cible : 100 % des démos célébrées'],
+    ['Récap hebdo Slack', 'A', 0, "Clore la semaine en équipe.", "L'IA rédige le récap ; tu ajoutes un mot personnel.", '', 'Cible : chaque vendredi'],
+    ['Daily stand-up', 'M', 0, 'Lancer la journée avec un focus.', '10 min : objectif du jour, blocages, une bonne pratique.', '10 min', 'Cible : 10 min, 5 jours sur 5'],
+    ['Challenges', 'M', 0, "Booster l'activité sur une période.", 'Compète à la semaine ou au mois avec une récompense simple.', '', 'Cible : 1 challenge / mois'],
+    ['Rituel fin de mois', 'M', 0, "Réussir le sprint final jusqu'au 7.", 'Point quotidien sur le reste à faire et relance des démos.', '', 'Cible : sprint du 25 au 7'],
+    ['Écoute du moral', 'M', 0, 'Prévenir la démotivation.', 'Question ouverte en 1:1 et attention aux signaux faibles.', '', 'Cible : question moral à chaque 1:1'],
+    ['Rétro mensuelle', 'M', 0, "Améliorer le fonctionnement de l'équipe.", "Ce qui a marché, ce qui bloque, une action à tester.", '30 min', 'Cible : 1 action testée / mois'],
+  ] },
+];
+const DECK = { title: 'MANDALA SDR', slides: [{ type: 'obj', tag: 'OBJECTIF' }, ...PILLARS.map((p, i) => ({ type: 'pillar', tag: `PILIER ${i + 1}`, title: p.name, idx: i }))] };
+const LV = { A: { c: '#3dffb0', n: 'AUTOMATISÉ' }, S: { c: '#ffc04d', n: 'SEMI-AUTO' }, M: { c: '#b8c7da', n: 'MANUEL' } };
 /* ========================================================= */
 
 const HOLO = new THREE.Color('#4ef0ff');
@@ -114,7 +220,7 @@ document.getElementById('deckTitle').textContent = DECK.title;
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 // Mode fond d'écran / économiseur : ?mode=fond (sans HUD, défilement auto, rendu allégé)
 const FOND = new URLSearchParams(location.search).get('mode') === 'fond';
-const FOND_DELAY = (+new URLSearchParams(location.search).get('delay') || 14) * 1000;
+const FOND_DELAY = (+new URLSearchParams(location.search).get('delay') || 8) * 1000;
 if (FOND) document.body.classList.add('fond');
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, FOND ? 1.5 : 2));
 renderer.setSize(innerWidth, innerHeight);
@@ -124,7 +230,7 @@ container.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0x000008, 0.00025);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 6000);
-camera.position.set(0, 60, 520);
+camera.position.set(0, 600, 1000);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
@@ -181,8 +287,8 @@ const galaxy = makeGalaxy();
 scene.add(galaxy);
 
 // Noyau lumineux de la galaxie
-const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xffcf99, blending: THREE.AdditiveBlending, transparent: true, opacity: .9, depthWrite: false }));
-core.scale.set(900, 900, 1); core.position.copy(galaxy.position); scene.add(core);
+const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xffcf99, blending: THREE.AdditiveBlending, transparent: true, opacity: .5, depthWrite: false }));
+core.scale.set(700, 700, 1); core.position.copy(galaxy.position); scene.add(core);
 
 // Étoiles lointaines (sphère complète — visible de partout)
 function makeStars() {
@@ -284,93 +390,196 @@ const dustG = new THREE.BufferGeometry(); dustG.setAttribute('position', new THR
 const dust = new THREE.Points(dustG, new THREE.PointsMaterial({ size: 3, map: dotTex, color: HOLO, transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending }));
 holo.add(dust);
 
-// ---------- Panneaux de slides (canvas -> texture) ----------
+// ---------- Panneaux (canvas -> texture) ----------
 const PW = 1024, PH = 640;
+const rr = (g, t, x, y, maxW, font) => { let s = parseInt(font); do { g.font = font.replace(/\d+px/, s + 'px'); s -= 2; } while (g.measureText(t).width > maxW && s > 14); g.fillText(t, x, y); };
 function drawPanel(slide, i, total, active) {
   const c = document.createElement('canvas'); c.width = PW; c.height = PH;
   const g = c.getContext('2d');
   const col = '#4ef0ff';
   g.clearRect(0, 0, PW, PH);
-  // fond
   const bg = g.createLinearGradient(0, 0, 0, PH);
-  bg.addColorStop(0, 'rgba(4,28,40,.92)'); bg.addColorStop(1, 'rgba(1,10,22,.88)');
+  bg.addColorStop(0, 'rgba(4,28,40,.94)'); bg.addColorStop(1, 'rgba(1,10,22,.9)');
   g.fillStyle = bg;
   const cut = 40;
   g.beginPath(); g.moveTo(cut, 0); g.lineTo(PW, 0); g.lineTo(PW, PH - cut); g.lineTo(PW - cut, PH); g.lineTo(0, PH); g.lineTo(0, cut); g.closePath(); g.fill();
-  // contour
   g.strokeStyle = col; g.lineWidth = active ? 5 : 3; g.shadowColor = col; g.shadowBlur = 20; g.stroke();
   g.shadowBlur = 0;
-  // lignes de scan
   g.globalAlpha = .08; for (let y = 0; y < PH; y += 4) { g.fillStyle = col; g.fillRect(0, y, PW, 1); } g.globalAlpha = 1;
-  // entête
   g.fillStyle = col; g.font = '600 26px Orbitron, sans-serif';
-  g.fillText(`[ ${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')} ]  ${slide.tag}`, 60, 80);
-  g.fillRect(60, 100, 260, 3); g.globalAlpha = .4; g.fillRect(330, 100, PW - 400, 1); g.globalAlpha = 1;
-  // titre
+  g.fillText(`[ ${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')} ]  ${slide.tag}`, 60, 74);
+  g.fillRect(60, 92, 260, 3); g.globalAlpha = .4; g.fillRect(330, 92, PW - 400, 1); g.globalAlpha = 1;
   g.fillStyle = '#bff8ff'; g.shadowColor = col; g.shadowBlur = 8;
-  g.font = '900 76px Orbitron, sans-serif'; g.fillText(slide.title.toUpperCase(), 60, 210);
-  g.shadowBlur = 0;
-  // contenu
-  if (slide.stats) {
-    const w = (PW - 120) / slide.stats.length;
-    slide.stats.forEach(([v, l], k) => {
+
+  if (slide.type === 'obj') {
+    g.font = '900 60px Orbitron, sans-serif'; g.fillText(OBJECTIF.big.toUpperCase(), 60, 178);
+    g.shadowBlur = 0; g.fillStyle = col; g.font = '600 32px Rajdhani, sans-serif'; g.fillText(OBJECTIF.sub.toUpperCase(), 62, 222);
+    const w = (PW - 120) / 3;
+    OBJECTIF.stats.forEach(([v, l], k) => {
       const x = 60 + k * w;
-      g.strokeStyle = 'rgba(78,240,255,.5)'; g.lineWidth = 2; g.strokeRect(x + 10, 270, w - 30, 250);
-      g.fillStyle = '#bff8ff'; g.shadowColor = col; g.shadowBlur = 8; g.font = '900 84px Orbitron, sans-serif';
-      g.fillText(v, x + 34, 410); g.shadowBlur = 0;
-      g.fillStyle = col; g.font = '600 32px Rajdhani, sans-serif'; g.fillText(l.toUpperCase(), x + 36, 475);
+      g.strokeStyle = 'rgba(78,240,255,.5)'; g.lineWidth = 2; g.strokeRect(x + 6, 256, w - 24, 170);
+      g.fillStyle = '#bff8ff'; g.shadowColor = col; g.shadowBlur = 8; rr(g, v, x + 26, 340, w - 66, '900 62px Orbitron, sans-serif'); g.shadowBlur = 0;
+      g.fillStyle = col; rr(g, l.toUpperCase(), x + 26, 396, w - 60, '600 24px Rajdhani, sans-serif');
     });
+    g.font = '600 25px Rajdhani, sans-serif'; g.fillStyle = '#d4f6ff';
+    OBJECTIF.chips.forEach((t, k) => { g.fillText('◆ ' + t, 66 + (k % 2) * 470, 474 + Math.floor(k / 2) * 40); });
+    g.fillStyle = 'rgba(78,240,255,.7)'; rr(g, OBJECTIF.note, 60, 590, PW - 120, '500 19px Rajdhani, sans-serif');
   } else {
-    g.font = '600 44px Rajdhani, sans-serif';
-    slide.lines.forEach((t, k) => {
-      if (!t) return;
-      const y = 310 + k * 80;
-      g.fillStyle = col; g.save(); g.translate(78, y - 14); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore();
-      g.fillStyle = '#d4f6ff'; g.fillText(t, 112, y);
+    const P = PILLARS[slide.idx];
+    g.font = '900 62px Orbitron, sans-serif'; g.fillText(P.name.toUpperCase(), 60, 170);
+    g.shadowBlur = 0; g.fillStyle = '#ffc04d'; rr(g, 'OBJECTIF : ' + P.kpi.toUpperCase(), 62, 214, PW - 120, '600 30px Rajdhani, sans-serif');
+    P.moyens.forEach((m, k) => {
+      const x = 60 + Math.floor(k / 4) * 470, y = 292 + (k % 4) * 66;
+      g.fillStyle = LV[m[1]].c; g.shadowColor = LV[m[1]].c; g.shadowBlur = 12; g.beginPath(); g.arc(x + 14, y - 11, 11, 0, 7); g.fill(); g.shadowBlur = 0;
+      if (m[2]) { g.strokeStyle = '#ff5ad1'; g.lineWidth = 3; g.beginPath(); g.arc(x + 14, y - 11, 18, 0, 7); g.stroke(); }
+      g.fillStyle = '#d4f6ff'; rr(g, m[0], x + 46, y, 395, '600 31px Rajdhani, sans-serif');
     });
+    const cnt = { A: 0, S: 0, M: 0 }; P.moyens.forEach(m => cnt[m[1]]++);
+    g.font = '500 19px Orbitron, sans-serif'; let fx = 60;
+    [['A', 'AUTO'], ['S', 'SEMI'], ['M', 'MANUEL']].forEach(([k, n]) => { g.fillStyle = LV[k].c; const t = `● ${cnt[k]} ${n}`; g.fillText(t, fx, PH - 40); fx += g.measureText(t).width + 30; });
+    g.fillStyle = '#ff5ad1'; g.fillText('◎ PARETO', fx, PH - 40);
   }
-  // pied
-  g.fillStyle = 'rgba(78,240,255,.6)'; g.font = '500 18px Orbitron, sans-serif';
-  g.fillText('HOLO//LINK ' + (active ? '■ ACTIF' : '□ VEILLE'), 60, PH - 40);
-  for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(78,240,255,${Math.random() * .8 + .2})`; g.fillRect(PW - 400 + k * 18, PH - 58, 10, 18); }
+  g.fillStyle = 'rgba(78,240,255,.6)'; g.font = '500 18px Orbitron, sans-serif'; g.textAlign = 'right';
+  g.fillText(active ? '■ ACTIF' : '□ VEILLE', PW - 60, PH - 40); g.textAlign = 'left';
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
   return tex;
 }
 
+// ---------- Disposition ----------
+const NP = PILLARS.length, N = DECK.slides.length;
+const PANEL_R = 520, PANEL_Y = 190, SYS_R = 700, SYS_Y = -40, ORB_R = 100, TILT = 1.0;
+const pillarAngle = k => k / NP * Math.PI * 2;
+const slideAngle = i => pillarAngle(i - 1);
+
 const panels = [];
-const N = DECK.slides.length, R = 420;
 DECK.slides.forEach((s, i) => {
-  const a = i / N * Math.PI * 2;
   const mat = new THREE.MeshBasicMaterial({ map: drawPanel(s, i, N, false), transparent: true, side: THREE.DoubleSide, alphaTest: 0.05 });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(256, 160), mat);
-  mesh.position.set(Math.sin(a) * R, 10, Math.cos(a) * R);
-  mesh.lookAt(0, 10, 0); mesh.rotateY(Math.PI); // face vers l'extérieur
-  mesh.userData = { index: i, angle: a, baseY: 10 };
-  // faisceau de projection vers le centre
-  const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -120, 0), mesh.position.clone().setY(-70)]), lineMat(.25));
-  scene.add(mesh, beam);
+  const big = i === 0;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(big ? 420 : 380, big ? 262 : 237.5), mat);
+  if (big) mesh.position.set(0, 450, 0);
+  else {
+    const a = slideAngle(i);
+    mesh.position.set(Math.sin(a) * PANEL_R, PANEL_Y, Math.cos(a) * PANEL_R);
+    mesh.lookAt(0, PANEL_Y, 0); mesh.rotateY(Math.PI); // face vers l'extérieur
+  }
+  mesh.userData = { index: i, baseY: mesh.position.y, billboard: big };
+  scene.add(mesh);
   panels.push(mesh);
 });
-document.getElementById('tot').textContent = String(N).padStart(2, '0');
-document.getElementById('modCount').textContent = N;
+
+// ---------- Systèmes planétaires : 1 étoile = 1 pilier, 1 planète = 1 moyen ----------
+scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-300, 500, 400); scene.add(sun);
+
+function planetTexture(hex, seed) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128;
+  const g = c.getContext('2d'); const base = new THREE.Color(hex);
+  const rnd = (() => { let s = seed * 9301 + 49297; return () => (s = (s * 9301 + 49297) % 233280) / 233280; })();
+  g.fillStyle = '#' + base.clone().multiplyScalar(.75).getHexString(); g.fillRect(0, 0, 256, 128);
+  for (let k = 0; k < 26; k++) {
+    const y = rnd() * 128, h = 3 + rnd() * 16, l = .45 + rnd() * .9;
+    g.fillStyle = '#' + base.clone().multiplyScalar(l).getHexString(); g.globalAlpha = .35 + rnd() * .4; g.fillRect(0, y, 256, h);
+  }
+  g.globalAlpha = .18; for (let k = 0; k < 30; k++) { g.fillStyle = rnd() < .5 ? '#fff' : '#000'; g.beginPath(); g.ellipse(rnd() * 256, rnd() * 128, 6 + rnd() * 22, 2 + rnd() * 6, 0, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const ringTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.lineWidth = 6; g.shadowColor = '#fff'; g.shadowBlur = 10; g.beginPath(); g.arc(64, 64, 52, 0, 7); g.stroke();
+  return new THREE.CanvasTexture(c);
+})();
+
+function makeLabel(text, color) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const draw = () => {
+    const g = c.getContext('2d'); g.clearRect(0, 0, 512, 96); g.textAlign = 'center';
+    g.fillStyle = 'rgba(2,12,24,.7)'; g.fillRect(0, 14, 512, 68);
+    g.fillStyle = color; g.shadowColor = color; g.shadowBlur = 8;
+    let s = 46; do { g.font = `600 ${s}px Rajdhani, sans-serif`; s -= 2; } while (g.measureText(text).width > 490 && s > 16);
+    g.fillText(text, 256, 63); tex.needsUpdate = true;
+  };
+  draw();
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, depthTest: false }));
+  sp.scale.set(110, 20.6, 1); sp.renderOrder = 10; sp.userData.redraw = draw;
+  return sp;
+}
+
+const planets = [], texCache = {};
+const orbitVec = new THREE.Vector3();
+const orbitPos = (ang, out) => out.set(Math.cos(ang) * ORB_R, 0, Math.sin(ang) * ORB_R).applyAxisAngle(new THREE.Vector3(1, 0, 0), TILT);
+const starPos = [];
+PILLARS.forEach((P, pi) => {
+  const a = pillarAngle(pi);
+  const sys = new THREE.Group(); sys.position.set(Math.sin(a) * SYS_R, SYS_Y, Math.cos(a) * SYS_R); sys.rotation.y = a; scene.add(sys);
+  starPos.push(sys.position.clone());
+  const star = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), new THREE.MeshBasicMaterial({ color: 0xe8fdff }));
+  const starGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: HOLO, transparent: true, opacity: .8, blending: THREE.AdditiveBlending, depthWrite: false }));
+  starGlow.scale.set(70, 70, 1); sys.add(star, starGlow);
+  const pts = []; for (let k = 0; k <= 96; k++) pts.push(orbitPos(k / 96 * Math.PI * 2, new THREE.Vector3()));
+  sys.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat(.35)));
+  P.moyens.forEach((m, mi) => {
+    const lv = LV[m[1]], par = !!m[2], r = par ? 12.5 : 10;
+    const key = m[1] + (mi % 3);
+    const map = texCache[key] || (texCache[key] = planetTexture(lv.c, mi % 3 + 1));
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 20), new THREE.MeshStandardMaterial({ map, emissive: new THREE.Color(lv.c), emissiveIntensity: .22, roughness: .85, metalness: 0 }));
+    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: lv.c, transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false }));
+    glow.scale.setScalar(r * 4.2);
+    const grp = new THREE.Group(); grp.add(mesh, glow);
+    let ring = null;
+    if (par) { ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, color: '#ff5ad1', transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false })); ring.scale.setScalar(r * 3.1); grp.add(ring); }
+    const label = makeLabel(m[0], lv.c); label.position.set(0, -(r + 14), 0); grp.add(label);
+    sys.add(grp);
+    const p = { grp, mesh, glow, ring, label, pi, mi, m, r, ang0: mi / 8 * Math.PI * 2 + pi };
+    mesh.userData.planet = p; planets.push(p);
+  });
+});
+// faisceaux hologramme -> étoiles
+starPos.forEach(v => scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -120, 0), v.clone()]), lineMat(.18))));
+
+// ---------- Fiche détail (planète) ----------
+const cardEl = document.getElementById('card');
+let selected = null, hover = null;
+function showCard(p) {
+  const [name, lv, par, quoi, comment, time, kpi] = p.m;
+  document.getElementById('cPil').textContent = `PILIER ${p.pi + 1} · ${PILLARS[p.pi].name.toUpperCase()} · ${p.mi + 1}/8`;
+  const l = document.getElementById('cLvl'); l.textContent = LV[lv].n; l.style.color = LV[lv].c; l.style.borderColor = LV[lv].c;
+  document.getElementById('cPar').style.display = par ? '' : 'none';
+  document.getElementById('cName').textContent = name;
+  document.getElementById('cQuoi').textContent = quoi;
+  document.getElementById('cComment').textContent = comment;
+  document.getElementById('cTime').textContent = time; document.getElementById('cTimeRow').style.display = time ? '' : 'none';
+  document.getElementById('cKpi').textContent = kpi;
+  cardEl.classList.add('open');
+}
+function hideCard() { selected = null; cardEl.classList.remove('open'); }
+function selectPlanet(p) {
+  if (current !== p.pi + 1) go(p.pi + 1, true);
+  selected = p; showCard(p);
+}
+document.getElementById('cClose').onclick = hideCard;
 
 // ---------- Navigation ----------
 const dotsEl = document.getElementById('dots');
 DECK.slides.forEach((_, i) => { const d = document.createElement('div'); d.className = 'dot'; d.onclick = () => go(i); dotsEl.appendChild(d); });
 
 let current = -1, tween = null;
-function go(i) {
+function go(i, keepCard) {
   i = (i + N) % N;
+  if (!keepCard) hideCard();
   if (current >= 0) { panels[current].material.map = drawPanel(DECK.slides[current], current, N, false); }
   current = i;
   panels[i].material.map = drawPanel(DECK.slides[i], i, N, true);
   [...dotsEl.children].forEach((d, k) => d.classList.toggle('active', k === i));
   document.getElementById('cur').textContent = String(i + 1).padStart(2, '0');
   controls.autoRotate = false;
-  const a = panels[i].userData.angle, d = 720;
-  tween = { from: camera.position.clone(), to: new THREE.Vector3(Math.sin(a) * d, 70, Math.cos(a) * d), fromT: controls.target.clone(), toT: new THREE.Vector3(Math.sin(a) * R * .55, 10, Math.cos(a) * R * .55), t: 0 };
+  let to, toT;
+  if (i === 0) { const az = Math.atan2(camera.position.x, camera.position.z); to = new THREE.Vector3(Math.sin(az) * 1000, 600, Math.cos(az) * 1000); toT = new THREE.Vector3(0, 300, 0); }
+  else { const a = slideAngle(i); to = new THREE.Vector3(Math.sin(a) * 1280, 250, Math.cos(a) * 1280); toT = new THREE.Vector3(Math.sin(a) * 620, 70, Math.cos(a) * 620); }
+  tween = { from: camera.position.clone(), to, fromT: controls.target.clone(), toT, t: 0 };
   clearTimeout(go.idle); go.idle = setTimeout(() => controls.autoRotate = true, 20000);
 }
+
 // interpolation sphérique pour tourner autour du centre plutôt que le traverser
 function slerpPos(a, b, t) {
   const ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z);
@@ -385,23 +594,29 @@ addEventListener('keydown', e => {
   if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); go(current + 1); }
   if (['ArrowLeft', 'PageUp'].includes(e.key)) go(current - 1);
   if (e.key === 'Home') go(0);
+  if (e.key === 'Escape') hideCard();
 });
 
-// Clic sur un panneau
+// Clic : planète (fiche du moyen) ou panneau (pilier)
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let downAt = null;
+const pick = e => {
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const ph = ray.intersectObjects(planets.map(p => p.mesh))[0];
+  if (ph) return { planet: ph.object.userData.planet };
+  const h = ray.intersectObjects(panels)[0];
+  return h ? { panel: h.object.userData.index } : {};
+};
 renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
 renderer.domElement.addEventListener('pointerup', e => {
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
-  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(mouse, camera);
-  const hit = ray.intersectObjects(panels)[0];
-  if (hit) go(hit.object.userData.index);
+  const h = pick(e);
+  if (h.planet) selectPlanet(h.planet); else if (h.panel !== undefined) go(h.panel); else hideCard();
 });
 renderer.domElement.addEventListener('pointermove', e => {
-  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
-  ray.setFromCamera(mouse, camera);
-  renderer.domElement.style.cursor = ray.intersectObjects(panels).length ? 'pointer' : 'grab';
+  const h = pick(e); hover = h.planet || null;
+  renderer.domElement.style.cursor = (h.planet || h.panel !== undefined) ? 'pointer' : 'grab';
 });
 controls.addEventListener('start', () => { tween = null; controls.autoRotate = false; });
 
@@ -417,7 +632,19 @@ function animate() {
   rings[4].rotation.y = -t * 0.08; ticks.rotation.y = t * 0.05;
   dust.rotation.y = t * 0.02;
   glow.material.opacity = .45 + Math.sin(t * 2) * .12;
-  panels.forEach((p, i) => { p.position.y = p.userData.baseY + Math.sin(t * .8 + i) * 6; p.material.opacity = i === current ? 1 : .85; });
+  panels.forEach((p, i) => {
+    p.position.y = p.userData.baseY + Math.sin(t * .8 + i) * 6; p.material.opacity = i === current ? 1 : .85;
+    if (p.userData.billboard) p.lookAt(camera.position.x, p.position.y, camera.position.z);
+  });
+  planets.forEach(p => {
+    orbitPos(p.ang0 + t * 0.09, p.grp.position);
+    p.mesh.rotation.y = t * 0.5 + p.mi;
+    const on = p.pi + 1 === current || p === hover || p === selected;
+    const o = p.label.material.opacity; p.label.material.opacity = o + ((on ? 1 : 0) - o) * 0.12;
+    const sc = p === selected ? 1.5 + Math.sin(t * 4) * .08 : p === hover ? 1.3 : 1;
+    p.mesh.scale.setScalar(sc);
+    if (p.ring) p.ring.material.opacity = .65 + Math.sin(t * 2 + p.mi) * .3;
+  });
 
   if (tween) {
     tween.t = Math.min(1, tween.t + 0.018);
@@ -432,7 +659,17 @@ function animate() {
   frames++; if (t - last >= 1) { document.getElementById('fps').textContent = frames; frames = 0; last = t; }
 }
 animate();
-if (FOND) setInterval(() => { if (current >= 0 && !document.hidden) go(current + 1); }, FOND_DELAY);
+// Mode fond : parcourt l'objectif, puis chaque pilier et chacun de ses 8 moyens
+if (FOND) {
+  const SEQ = [{ s: 0 }];
+  PILLARS.forEach((P, pi) => { SEQ.push({ s: pi + 1 }); P.moyens.forEach((_, mi) => SEQ.push({ s: pi + 1, p: planets[pi * 8 + mi] })); });
+  let step = 0;
+  setInterval(() => {
+    if (current < 0 || document.hidden) return;
+    step = (step + 1) % SEQ.length; const q = SEQ[step];
+    if (q.p) selectPlanet(q.p); else go(q.s);
+  }, FOND_DELAY);
+}
 setInterval(() => document.getElementById('clock').textContent = new Date().toLocaleTimeString('fr-FR'), 1000);
 
 addEventListener('resize', () => {
@@ -448,7 +685,7 @@ const boot = setInterval(() => {
   document.getElementById('bootText').textContent = steps[Math.min(s, steps.length - 1)];
   if (s >= steps.length) {
     clearInterval(boot);
-    document.fonts.ready.then(() => { panels.forEach((p, i) => p.material.map = drawPanel(DECK.slides[i], i, N, false)); go(0); });
+    document.fonts.ready.then(() => { panels.forEach((p, i) => p.material.map = drawPanel(DECK.slides[i], i, N, false)); planets.forEach(p => p.label.userData.redraw()); go(0); });
     const b = document.getElementById('boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 1000);
   }
 }, 380);

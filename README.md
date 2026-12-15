@@ -4,47 +4,35 @@ Présentation interactive façon **interface holographique futuriste** : un holo
 
 > Ouvre `index.html` dans un navigateur, ou active GitHub Pages pour la voir en ligne depuis n'importe quel appareil.
 
-## ✨ Fonctionnalités
+## ✨ Contenu — Mandala Team Lead SDR
 
-- **Vue à 360°** : les slides sont disposées en cercle autour de l'hologramme — on tourne autour avec la souris ou le doigt
-- **Fond galaxie** : galaxie spirale de 90 000 étoiles, nébuleuses et ciel étoilé complet
-- **Hologramme central** : globe filaire, anneaux HUD rotatifs, graduations et grille au sol
-- **Effet néon** : bloom lumineux, lignes de scan, coins HUD, horloge et compteur FPS
-- **Séquence de démarrage** animée
-- **Responsive** : fonctionne sur ordinateur, tablette et mobile
-- **Hors ligne** : Three.js est embarqué dans `vendor/` (plus de CDN)
-- **Mode fond** : `?mode=fond` → sans HUD, défilement automatique des slides (`&delay=14` pour la durée en s)
+La galaxie représente le mandala : **100 % des démos held chaque mois**.
+
+- **Hologramme central + panneau haut** = l'objectif (26/40 held en novembre, 93 % d'atteinte 2026, show rate 80 → 85 %…)
+- **8 systèmes planétaires** = les 8 piliers (Pilotage pipe, Coaching calls, 1:1 et suivi, Prospection, Enablement, Reporting, Onboarding, Animation), chacun avec son panneau
+- **64 planètes** = les 64 moyens. Couleur = automatisation (vert auto · orange semi-auto · gris manuel), anneau rose = case prioritaire Pareto (12)
+- **Clic sur une planète** → fiche : QUOI / COMMENT / TIMEBOX / KPI
+- Hologramme, bloom néon, galaxie spirale, Voie lactée, séquence de démarrage, responsive
+- **Hors ligne** : Three.js est embarqué dans `vendor/`
+- **Mode fond** : `?mode=fond` → sans HUD ; parcourt objectif → piliers → chaque moyen avec sa fiche (`&delay=8` : secondes par étape)
 
 ## 🎮 Contrôles
 
 | Action | Contrôle |
 |---|---|
-| Slide suivante | `→`, `Espace`, `Page ↓` ou bouton **SUIV.** |
-| Slide précédente | `←`, `Page ↑` ou bouton **PRÉC.** |
-| Première slide | `Début` |
+| Pilier suivant | `→`, `Espace`, `Page ↓` ou bouton **SUIV.** |
+| Pilier précédent | `←`, `Page ↑` ou bouton **PRÉC.** |
+| Objectif | `Début` |
 | Tourner autour | Glisser (souris / doigt) |
 | Zoomer | Molette / pincer |
-| Aller à une slide | Cliquer sur un panneau ou un losange en bas |
+| Fiche d'un moyen | Cliquer sur une planète (`Échap` pour fermer) |
+| Aller à un pilier | Cliquer sur un panneau ou un losange en bas |
 
 Après 20 s d'inactivité, la caméra reprend une rotation automatique lente.
 
 ## ✏️ Modifier le contenu
 
-Tout le contenu est dans le bloc `DECK` en haut du script de `index.html` :
-
-```js
-const DECK = {
-  title: 'PRÉSENTATION',
-  slides: [
-    { tag: 'INTRO', title: 'Bienvenue', lines: ['Ligne 1', 'Ligne 2', 'Ligne 3'] },
-    { tag: 'DONNÉES', title: 'Les chiffres', stats: [['+42%', 'Croissance'], ['3x', 'Productivité']] },
-  ],
-};
-```
-
-- `lines` : jusqu'à 4 puces de texte
-- `stats` : jusqu'à 3 chiffres clés `[valeur, libellé]` (remplace `lines`)
-- Le nombre de slides est libre : le cercle s'adapte automatiquement
+Les données sont dans les blocs `OBJECTIF` et `PILLARS` en haut du script de `index.html`. Un moyen = `[nom, niveau, pareto, quoi, comment, timebox, kpi]` (niveau : `A` auto · `S` semi-auto · `M` manuel ; pareto : `1` ou `0`). Chaque pilier compte 8 moyens.
 
 ## 🖥️ Fond d'écran / économiseur d'écran (macOS)
 
