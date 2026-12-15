@@ -1,5 +1,5 @@
 {
- "asOf": "2026-12-15T22:31:00Z",
+ "asOf": "2026-12-15T23:31:00Z",
  "refLabel": "Novembre",
  "refHeld": 25,
  "refTarget": 40,
@@ -27,5 +27,5 @@
  },
  "demosToday": 1,
  "demosJ1": 1,
- "demosJ2": 1
+ "demosJ2": 0
 }
