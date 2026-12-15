@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Présentation — HUD holographique</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+  :root { --holo: #4ef0ff; --holo-dim: rgba(78, 240, 255, 0.35); --warn: #ffb347; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #000; font-family: 'Rajdhani', sans-serif; color: var(--holo); }
+  #scene { position: fixed; inset: 0; }
+
+  /* HUD overlay */
+  .hud { position: fixed; pointer-events: none; z-index: 10; }
+  .hud-corner { width: 90px; height: 90px; border: 2px solid var(--holo-dim); }
+  .tl { top: 18px; left: 18px; border-right: none; border-bottom: none; }
+  .tr { top: 18px; right: 18px; border-left: none; border-bottom: none; }
+  .bl { bottom: 18px; left: 18px; border-right: none; border-top: none; }
+  .br { bottom: 18px; right: 18px; border-left: none; border-top: none; }
+
+  .hud-title { top: 30px; left: 50%; transform: translateX(-50%); text-align: center; font-family: 'Orbitron'; letter-spacing: 6px; }
+  .hud-title h1 { font-size: clamp(14px, 2vw, 22px); font-weight: 700; text-shadow: 0 0 12px var(--holo); }
+  .hud-title small { font-size: 11px; opacity: .6; letter-spacing: 4px; }
+
+  .hud-status { top: 34px; left: 40px; font-family: 'Orbitron'; font-size: 11px; line-height: 1.9; opacity: .8; }
+  .hud-status span { color: #fff; }
+  .hud-clock { top: 34px; right: 40px; font-family: 'Orbitron'; font-size: 11px; text-align: right; line-height: 1.9; opacity: .8; }
+
+  .hud-nav { bottom: 34px; left: 50%; transform: translateX(-50%); display: flex; gap: 14px; align-items: center; pointer-events: auto; }
+  .hud-nav button {
+    background: rgba(78, 240, 255, .06); border: 1px solid var(--holo-dim); color: var(--holo);
+    font-family: 'Orbitron'; font-size: 12px; letter-spacing: 2px; padding: 10px 18px; cursor: pointer;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); transition: .2s;
+  }
+  .hud-nav button:hover { background: rgba(78, 240, 255, .22); box-shadow: 0 0 18px var(--holo); }
+  .dots { display: flex; gap: 8px; }
+  .dot { width: 10px; height: 10px; border: 1px solid var(--holo); transform: rotate(45deg); cursor: pointer; transition: .2s; }
+  .dot.active { background: var(--holo); box-shadow: 0 0 10px var(--holo); }
+
+  .hud-help { bottom: 40px; right: 40px; font-size: 12px; opacity: .55; text-align: right; line-height: 1.6; }
+  .hud-counter { bottom: 40px; left: 40px; font-family: 'Orbitron'; font-size: 28px; font-weight: 900; text-shadow: 0 0 14px var(--holo); }
+  .hud-counter small { font-size: 12px; opacity: .6; }
+
+  .scanline { inset: 0; background: repeating-linear-gradient(0deg, rgba(78,240,255,.025) 0 1px, transparent 1px 3px); mix-blend-mode: screen; }
+
+  /* Boot sequence */
+  #boot { position: fixed; inset: 0; background: #000; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: 'Orbitron'; transition: opacity 1s; }
+  #boot .ring { width: 120px; height: 120px; border: 3px solid var(--holo-dim); border-top-color: var(--holo); border-radius: 50%; animation: spin 1s linear infinite; box-shadow: 0 0 30px var(--holo-dim); }
+  #boot p { margin-top: 28px; letter-spacing: 5px; font-size: 13px; }
+  #boot .bar { width: 260px; height: 3px; background: rgba(78,240,255,.15); margin-top: 16px; overflow: hidden; }
+  #boot .bar i { display: block; height: 100%; width: 0; background: var(--holo); box-shadow: 0 0 10px var(--holo); transition: width .25s; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 700px) { .hud-help, .hud-status, .hud-clock { display: none; } .hud-corner { width: 50px; height: 50px; } }
+</style>
+</head>
+<body>
+<div id="boot"><div class="ring"></div><p id="bootText">INITIALISATION DU SYSTÈME</p><div class="bar"><i id="bootBar"></i></div></div>
+
+<div id="scene"></div>
+
+<div class="hud hud-corner tl"></div><div class="hud hud-corner tr"></div>
+<div class="hud hud-corner bl"></div><div class="hud hud-corner br"></div>
+<div class="hud scanline"></div>
+
+<div class="hud hud-title"><h1 id="deckTitle">PRÉSENTATION</h1><small>HOLOGRAPHIC INTERFACE // MK-I</small></div>
+<div class="hud hud-status">SYS <span>EN LIGNE</span><br>RENDU <span id="fps">--</span> FPS<br>MODULES <span id="modCount">--</span></div>
+<div class="hud hud-clock"><span id="clock">--:--:--</span><br>SECTEUR <span>VOIE LACTÉE</span></div>
+<div class="hud hud-counter"><span id="cur">01</span><small> / <span id="tot">--</span></small></div>
+<div class="hud hud-help">← → / ESPACE : naviguer<br>GLISSER : tourner à 360°<br>MOLETTE : zoom · CLIC : ouvrir un panneau</div>
+<div class="hud hud-nav"><button id="prev">◀ PRÉC.</button><div class="dots" id="dots"></div><button id="next">SUIV. ▶</button></div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+/* =========================================================
+   CONTENU — modifie uniquement ce bloc pour changer les slides
+   ========================================================= */
+const DECK = {
+  title: 'PRÉSENTATION',
+  slides: [
+    { tag: 'INTRO',     title: 'Bienvenue',          lines: ['Une présentation holographique', 'navigable à 360°', 'sur fond de galaxie'] },
+    { tag: 'CONTEXTE',  title: 'Le contexte',        lines: ['Où en est-on aujourd\'hui ?', 'Les enjeux principaux', 'Ce qui doit changer'] },
+    { tag: 'PROBLÈME',  title: 'Le problème',        lines: ['Point de friction n°1', 'Point de friction n°2', 'Impact mesuré'] },
+    { tag: 'SOLUTION',  title: 'La solution',        lines: ['Approche proposée', 'Fonctionnement en 3 étapes', 'Pourquoi maintenant'] },
+    { tag: 'DONNÉES',   title: 'Les chiffres',       stats: [['+42%', 'Croissance'], ['3x', 'Productivité'], ['98%', 'Satisfaction']] },
+    { tag: 'ROADMAP',   title: 'Prochaines étapes',  lines: ['Phase 1 — Lancement', 'Phase 2 — Déploiement', 'Phase 3 — Accélération'] },
+    { tag: 'FIN',       title: 'Merci',              lines: ['Questions ?', '', 'github.com/BDLand-creator/presentation'] },
+  ],
+};
+/* ========================================================= */
+
+const HOLO = new THREE.Color('#4ef0ff');
+const container = document.getElementById('scene');
+document.getElementById('deckTitle').textContent = DECK.title;
+
+// ---------- Renderer / scène ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+container.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x000008, 0.0009);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 6000);
+camera.position.set(0, 60, 520);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 160;
+controls.maxDistance = 1400;
+controls.autoRotate = true;
+controls.autoRotateSpeed = 0.25;
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.1, 0.6, 0.15);
+composer.addPass(bloom);
+
+// ---------- Texture de particule douce ----------
+function glowTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25, 'rgba(255,255,255,.6)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const dotTex = glowTexture();
+
+// ---------- Galaxie spirale ----------
+function makeGalaxy() {
+  const count = 90000, arms = 5, radius = 2600, spin = 1.2, randomness = 0.35;
+  const pos = new Float32Array(count * 3), col = new Float32Array(count * 3);
+  const inner = new THREE.Color('#ffd9a8'), outer = new THREE.Color('#3a5bff'), pink = new THREE.Color('#c04dff');
+  for (let i = 0; i < count; i++) {
+    const r = Math.pow(Math.random(), 1.6) * radius;
+    const branch = ((i % arms) / arms) * Math.PI * 2;
+    const spinA = r / radius * spin * Math.PI * 2;
+    const rnd = () => Math.pow(Math.random(), 3) * (Math.random() < .5 ? 1 : -1) * randomness * r;
+    pos[i*3]   = Math.cos(branch + spinA) * r + rnd();
+    pos[i*3+1] = rnd() * 0.25;
+    pos[i*3+2] = Math.sin(branch + spinA) * r + rnd();
+    const c = inner.clone().lerp(Math.random() < .15 ? pink : outer, r / radius);
+    col[i*3] = c.r; col[i*3+1] = c.g; col[i*3+2] = c.b;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({ size: 9, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .55 });
+  const pts = new THREE.Points(geo, mat);
+  pts.position.y = -700;
+  pts.rotation.x = 0.35;
+  return pts;
+}
+const galaxy = makeGalaxy();
+scene.add(galaxy);
+
+// Noyau lumineux de la galaxie
+const core = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: 0xffcf99, blending: THREE.AdditiveBlending, transparent: true, opacity: .9, depthWrite: false }));
+core.scale.set(900, 900, 1); core.position.copy(galaxy.position); scene.add(core);
+
+// Étoiles lointaines (sphère complète — visible de partout)
+function makeStars() {
+  const n = 8000, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = new THREE.Vector3().randomDirection().multiplyScalar(3000 + Math.random() * 2000);
+    pos.set([v.x, v.y, v.z], i * 3);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ size: 6, map: dotTex, color: 0xdfe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+}
+const stars = makeStars(); scene.add(stars);
+
+// Nébuleuses (sprites colorés)
+['#3b1d8f', '#0f4c8a', '#7a1f6e', '#123d6b'].forEach((c, i) => {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: c, transparent: true, opacity: .35, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const a = i / 4 * Math.PI * 2;
+  s.position.set(Math.cos(a) * 2600, 300 + i * 200, Math.sin(a) * 2600);
+  s.scale.setScalar(2600);
+  scene.add(s);
+});
+
+// ---------- Hologramme central ----------
+const holo = new THREE.Group(); scene.add(holo);
+const lineMat = (o = .8) => new THREE.LineBasicMaterial({ color: HOLO, transparent: true, opacity: o, blending: THREE.AdditiveBlending });
+
+// Globe filaire
+const globe = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.IcosahedronGeometry(70, 3)), lineMat(.35));
+holo.add(globe);
+const globeInner = new THREE.Mesh(new THREE.IcosahedronGeometry(40, 1), new THREE.MeshBasicMaterial({ color: HOLO, wireframe: true, transparent: true, opacity: .6, blending: THREE.AdditiveBlending }));
+holo.add(globeInner);
+const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: HOLO, transparent: true, opacity: .55, blending: THREE.AdditiveBlending, depthWrite: false }));
+glow.scale.set(260, 260, 1); holo.add(glow);
+
+// Anneaux HUD tournants
+function ring(r, segs, dash, tilt, op) {
+  const pts = [];
+  for (let i = 0; i <= segs; i++) {
+    if (dash && (i % dash === 0)) { pts.push(null); continue; }
+    const a = i / segs * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+  }
+  const g = new THREE.Group(); let run = [];
+  const flush = () => { if (run.length > 1) g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(run), lineMat(op))); run = []; };
+  pts.forEach(p => p ? run.push(p) : flush()); flush();
+  g.rotation.x = tilt; return g;
+}
+const rings = [ring(100, 180, 0, 0, .7), ring(115, 120, 6, 0.3, .5), ring(130, 90, 3, -0.4, .45), ring(260, 360, 0, 0, .25), ring(275, 240, 4, 0, .3)];
+rings.forEach(r => holo.add(r));
+
+// Graduations au sol
+const ticks = new THREE.Group();
+for (let i = 0; i < 120; i++) {
+  const a = i / 120 * Math.PI * 2, l = i % 10 === 0 ? 18 : 7;
+  ticks.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(Math.cos(a) * 290, 0, Math.sin(a) * 290),
+    new THREE.Vector3(Math.cos(a) * (290 + l), 0, Math.sin(a) * (290 + l))]), lineMat(.5)));
+}
+ticks.position.y = -120; holo.add(ticks);
+rings[3].position.y = -120; rings[4].position.y = -120;
+
+// Grille holographique au sol
+const grid = new THREE.PolarGridHelper(320, 16, 8, 64, HOLO, HOLO);
+grid.material.transparent = true; grid.material.opacity = .12; grid.position.y = -121; holo.add(grid);
+
+// Particules flottantes autour
+const dustN = 1200, dustPos = new Float32Array(dustN * 3);
+for (let i = 0; i < dustN; i++) {
+  const a = Math.random() * Math.PI * 2, r = 80 + Math.random() * 450;
+  dustPos.set([Math.cos(a) * r, (Math.random() - .5) * 400, Math.sin(a) * r], i * 3);
+}
+const dustG = new THREE.BufferGeometry(); dustG.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustG, new THREE.PointsMaterial({ size: 3, map: dotTex, color: HOLO, transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending }));
+holo.add(dust);
+
+// ---------- Panneaux de slides (canvas -> texture) ----------
+const PW = 1024, PH = 640;
+function drawPanel(slide, i, total, active) {
+  const c = document.createElement('canvas'); c.width = PW; c.height = PH;
+  const g = c.getContext('2d');
+  const col = '#4ef0ff';
+  g.clearRect(0, 0, PW, PH);
+  // fond
+  const bg = g.createLinearGradient(0, 0, 0, PH);
+  bg.addColorStop(0, `rgba(10,60,80,${active ? .55 : .35})`); bg.addColorStop(1, 'rgba(0,20,40,.25)');
+  g.fillStyle = bg;
+  const cut = 40;
+  g.beginPath(); g.moveTo(cut, 0); g.lineTo(PW, 0); g.lineTo(PW, PH - cut); g.lineTo(PW - cut, PH); g.lineTo(0, PH); g.lineTo(0, cut); g.closePath(); g.fill();
+  // contour
+  g.strokeStyle = col; g.lineWidth = active ? 5 : 3; g.shadowColor = col; g.shadowBlur = 20; g.stroke();
+  g.shadowBlur = 0;
+  // lignes de scan
+  g.globalAlpha = .08; for (let y = 0; y < PH; y += 4) { g.fillStyle = col; g.fillRect(0, y, PW, 1); } g.globalAlpha = 1;
+  // entête
+  g.fillStyle = col; g.font = '600 26px Orbitron, sans-serif';
+  g.fillText(`[ ${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')} ]  ${slide.tag}`, 60, 80);
+  g.fillRect(60, 100, 260, 3); g.globalAlpha = .4; g.fillRect(330, 100, PW - 400, 1); g.globalAlpha = 1;
+  // titre
+  g.fillStyle = '#ffffff'; g.shadowColor = col; g.shadowBlur = 25;
+  g.font = '900 76px Orbitron, sans-serif'; g.fillText(slide.title.toUpperCase(), 60, 210);
+  g.shadowBlur = 0;
+  // contenu
+  if (slide.stats) {
+    const w = (PW - 120) / slide.stats.length;
+    slide.stats.forEach(([v, l], k) => {
+      const x = 60 + k * w;
+      g.strokeStyle = 'rgba(78,240,255,.5)'; g.lineWidth = 2; g.strokeRect(x + 10, 270, w - 30, 250);
+      g.fillStyle = '#fff'; g.shadowColor = col; g.shadowBlur = 20; g.font = '900 84px Orbitron, sans-serif';
+      g.fillText(v, x + 34, 410); g.shadowBlur = 0;
+      g.fillStyle = col; g.font = '600 32px Rajdhani, sans-serif'; g.fillText(l.toUpperCase(), x + 36, 475);
+    });
+  } else {
+    g.font = '600 44px Rajdhani, sans-serif';
+    slide.lines.forEach((t, k) => {
+      if (!t) return;
+      const y = 310 + k * 80;
+      g.fillStyle = col; g.save(); g.translate(78, y - 14); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore();
+      g.fillStyle = '#e6fbff'; g.fillText(t, 112, y);
+    });
+  }
+  // pied
+  g.fillStyle = 'rgba(78,240,255,.6)'; g.font = '500 18px Orbitron, sans-serif';
+  g.fillText('HOLO//LINK ' + (active ? '■ ACTIF' : '□ VEILLE'), 60, PH - 40);
+  for (let k = 0; k < 18; k++) { g.fillStyle = `rgba(78,240,255,${Math.random() * .8 + .2})`; g.fillRect(PW - 400 + k * 18, PH - 58, 10, 18); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+  return tex;
+}
+
+const panels = [];
+const N = DECK.slides.length, R = 420;
+DECK.slides.forEach((s, i) => {
+  const a = i / N * Math.PI * 2;
+  const mat = new THREE.MeshBasicMaterial({ map: drawPanel(s, i, N, false), transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(256, 160), mat);
+  mesh.position.set(Math.sin(a) * R, 10, Math.cos(a) * R);
+  mesh.lookAt(0, 10, 0); mesh.rotateY(Math.PI); // face vers l'extérieur
+  mesh.userData = { index: i, angle: a, baseY: 10 };
+  // faisceau de projection vers le centre
+  const beam = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -120, 0), mesh.position.clone().setY(-70)]), lineMat(.25));
+  scene.add(mesh, beam);
+  panels.push(mesh);
+});
+document.getElementById('tot').textContent = String(N).padStart(2, '0');
+document.getElementById('modCount').textContent = N;
+
+// ---------- Navigation ----------
+const dotsEl = document.getElementById('dots');
+DECK.slides.forEach((_, i) => { const d = document.createElement('div'); d.className = 'dot'; d.onclick = () => go(i); dotsEl.appendChild(d); });
+
+let current = -1, tween = null;
+function go(i) {
+  i = (i + N) % N;
+  if (current >= 0) { panels[current].material.map = drawPanel(DECK.slides[current], current, N, false); }
+  current = i;
+  panels[i].material.map = drawPanel(DECK.slides[i], i, N, true);
+  [...dotsEl.children].forEach((d, k) => d.classList.toggle('active', k === i));
+  document.getElementById('cur').textContent = String(i + 1).padStart(2, '0');
+  controls.autoRotate = false;
+  const a = panels[i].userData.angle, d = 720;
+  tween = { from: camera.position.clone(), to: new THREE.Vector3(Math.sin(a) * d, 70, Math.cos(a) * d), fromT: controls.target.clone(), toT: new THREE.Vector3(Math.sin(a) * R * .55, 10, Math.cos(a) * R * .55), t: 0 };
+  clearTimeout(go.idle); go.idle = setTimeout(() => controls.autoRotate = true, 20000);
+}
+// interpolation sphérique pour tourner autour du centre plutôt que le traverser
+function slerpPos(a, b, t) {
+  const ra = Math.hypot(a.x, a.z), rb = Math.hypot(b.x, b.z);
+  let aa = Math.atan2(a.x, a.z), ab = Math.atan2(b.x, b.z);
+  let d = ab - aa; if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2;
+  const ang = aa + d * t, r = ra + (rb - ra) * t;
+  return new THREE.Vector3(Math.sin(ang) * r, a.y + (b.y - a.y) * t, Math.cos(ang) * r);
+}
+document.getElementById('next').onclick = () => go(current + 1);
+document.getElementById('prev').onclick = () => go(current - 1);
+addEventListener('keydown', e => {
+  if (['ArrowRight', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); go(current + 1); }
+  if (['ArrowLeft', 'PageUp'].includes(e.key)) go(current - 1);
+  if (e.key === 'Home') go(0);
+});
+
+// Clic sur un panneau
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(panels)[0];
+  if (hit) go(hit.object.userData.index);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  renderer.domElement.style.cursor = ray.intersectObjects(panels).length ? 'pointer' : 'grab';
+});
+controls.addEventListener('start', () => { tween = null; controls.autoRotate = false; });
+
+// ---------- Boucle ----------
+const clock = new THREE.Clock(); let frames = 0, last = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+  galaxy.rotation.y = t * 0.012;
+  stars.rotation.y = t * 0.003;
+  globe.rotation.y = t * 0.25; globeInner.rotation.y = -t * 0.5; globeInner.rotation.x = t * 0.3;
+  rings[0].rotation.y = t * 0.4; rings[1].rotation.y = -t * 0.6; rings[2].rotation.y = t * 0.8;
+  rings[4].rotation.y = -t * 0.08; ticks.rotation.y = t * 0.05;
+  dust.rotation.y = t * 0.02;
+  glow.material.opacity = .45 + Math.sin(t * 2) * .12;
+  panels.forEach((p, i) => { p.position.y = p.userData.baseY + Math.sin(t * .8 + i) * 6; p.material.opacity = i === current ? 1 : .7; });
+
+  if (tween) {
+    tween.t = Math.min(1, tween.t + 0.018);
+    const k = tween.t < .5 ? 4 * tween.t ** 3 : 1 - (-2 * tween.t + 2) ** 3 / 2;
+    camera.position.copy(slerpPos(tween.from, tween.to, k));
+    controls.target.lerpVectors(tween.fromT, tween.toT, k);
+    if (tween.t >= 1) tween = null;
+  }
+  controls.update();
+  composer.render();
+
+  frames++; if (t - last >= 1) { document.getElementById('fps').textContent = frames; frames = 0; last = t; }
+}
+animate();
+setInterval(() => document.getElementById('clock').textContent = new Date().toLocaleTimeString('fr-FR'), 1000);
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+});
+
+// ---------- Séquence de démarrage ----------
+const steps = ['INITIALISATION DU SYSTÈME', 'CALIBRAGE HOLOGRAPHIQUE', 'CHARGEMENT DE LA GALAXIE', 'SYNCHRONISATION DES MODULES', 'PRÊT'];
+let s = 0; const bar = document.getElementById('bootBar');
+const boot = setInterval(() => {
+  s++; bar.style.width = (s / steps.length * 100) + '%';
+  document.getElementById('bootText').textContent = steps[Math.min(s, steps.length - 1)];
+  if (s >= steps.length) {
+    clearInterval(boot);
+    document.fonts.ready.then(() => { panels.forEach((p, i) => p.material.map = drawPanel(DECK.slides[i], i, N, false)); go(0); });
+    const b = document.getElementById('boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 1000);
+  }
+}, 380);
+</script>
+</body>
+</html>
