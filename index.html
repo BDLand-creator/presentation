@@ -728,9 +728,11 @@ PILLARS.forEach((P, pi) => {
 function applyAlerts() {
   planets.forEach(p => {
     const a = ALERTS[p.pi + '-' + p.mi]; p.alert = a || null;
-    p.badge.visible = !!a && !p.colonized;
-    if (a) p.badge.material.map = BADGE[a.type];
-    p.glow.material.color.set(a && !p.colonized ? (a.type === 'alert' ? '#ff3b4d' : '#ff9f1a') : p.baseGlow);
+    const v0 = VALUES[p.m[0]]; p.bad = !!((a && a.type === 'alert') || (v0 && v0.st === 'alert'));
+    p.badge.visible = (!!a || p.bad) && !p.colonized;
+    if (p.bad && !a) p.badge.material.map = BADGE.alert;
+    if (a && !p.bad) p.badge.material.map = BADGE[a.type];
+    p.glow.material.color.set(p.colonized ? p.baseGlow : p.bad ? '#ff3b4d' : a ? '#ff9f1a' : p.baseGlow);
     const v = VALUES[p.m[0]];
     if (v) {
       const st = a ? (a.type === 'alert' ? 'alert' : 'todo') : (v.st === 'alert' ? 'alert' : v.st === 'todo' ? 'todo' : 'ok');
@@ -756,7 +758,7 @@ planets.forEach(p => {
 });
 function updateFx(p, t, sc) {
   const f = p.fx, m = p.mesh, mat = m.material, r = p.r;
-  const boom = p.alert && p.alert.type === 'alert' && !p.colonized;
+  const boom = p.bad && !p.colonized;
   if (p.arriveAt !== undefined) {   // onde verte à l'arrivée de l'alien
     const e = (t - p.arriveAt) / 1.8;
     if (e < 1) { f.wave.visible = f.fire.visible = true; f.wave.material.color.set('#4dff7a'); f.fire.material.color.set('#9dffb0'); f.wave.scale.setScalar(r * (3 + e * 24)); f.wave.material.opacity = (1 - e) * .95; f.fire.scale.setScalar(r * (4 + e * 8)); f.fire.material.opacity = (1 - e) ** 2; }
@@ -821,7 +823,7 @@ const glassEl = document.getElementById('glass');
 })();
 const BOOK_TARGETS = ['Suivi booked / held', 'Taux de show-up', 'Projection fin de mois', 'Forecast fin de mois'];
 const bookPlanets = BOOK_TARGETS.map(n => IDX[n] && planets[IDX[n][0] * 8 + IDX[n][1]]).filter(Boolean);
-const pickTarget = () => bookPlanets.find(p => p.alert && p.alert.type === 'alert' && !p.colonized) || bookPlanets.find(p => !p.colonized) || bookPlanets[0];
+const pickTarget = () => bookPlanets.find(p => p.bad && !p.colonized) || bookPlanets.find(p => !p.colonized) || bookPlanets[0];
 function launchAlien(p) {
   if (flight || !p) return;
   go(p.pi + 1, true);
@@ -993,7 +995,7 @@ function animate() {
     if (p.ring) p.ring.material.opacity = .65 + Math.sin(t * 2 + p.mi) * .3;
     updateFx(p, t, sc);
     if (p.guard) { p.guard.position.y = p.r * 1.5 + Math.sin(t * 2 + p.mi) * 2.5; p.halo.material.opacity = .55 + Math.sin(t * 3 + p.mi) * .3; p.mesh.rotation.y += .004; }
-    if (p.alert && !p.colonized) { const k = 1 + Math.sin(t * 5 + p.mi) * .18; p.badge.scale.setScalar(p.r * 1.9 * k); p.glow.scale.setScalar(p.r * (4.6 + Math.sin(t * 5 + p.mi) * 1.1)); p.label.material.opacity = Math.max(p.label.material.opacity, .9); }
+    if ((p.alert || p.bad) && !p.colonized) { const k = 1 + Math.sin(t * 5 + p.mi) * .18; p.badge.scale.setScalar(p.r * 1.9 * k); p.glow.scale.setScalar(p.r * (4.6 + Math.sin(t * 5 + p.mi) * 1.1)); p.label.material.opacity = Math.max(p.label.material.opacity, .9); }
     else p.glow.scale.setScalar(p.r * 4.2);
   });
 
