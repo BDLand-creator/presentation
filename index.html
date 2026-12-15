@@ -115,7 +115,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.FogExp2(0x000008, 0.0009);
+scene.fog = new THREE.FogExp2(0x000008, 0.00025);
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 6000);
 camera.position.set(0, 60, 520);
 
@@ -129,7 +129,7 @@ controls.autoRotateSpeed = 0.25;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.1, 0.6, 0.15);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.75, 0.5, 0.45);
 composer.addPass(bloom);
 
 // ---------- Texture de particule douce ----------
@@ -188,6 +188,33 @@ function makeStars() {
   return new THREE.Points(g, new THREE.PointsMaterial({ size: 6, map: dotTex, color: 0xdfe8ff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 }
 const stars = makeStars(); scene.add(stars);
+
+// Bande de la Voie lactée tout autour du ciel (visible quel que soit l'angle)
+function makeMilkyWay() {
+  const n = 60000, pos = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const cols = ['#9fb8ff', '#ffd6a8', '#d7a8ff', '#ffffff', '#7fdcff'].map(c => new THREE.Color(c));
+  const gauss = () => (Math.random() + Math.random() + Math.random() + Math.random() - 2) / 2;
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, 0.35));
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, r = 3400 + Math.random() * 800;
+    const lat = gauss() * (0.18 + 0.12 * Math.abs(Math.sin(a * 2)));
+    const v = new THREE.Vector3(Math.cos(a) * Math.cos(lat) * r, Math.sin(lat) * r, Math.sin(a) * Math.cos(lat) * r).applyQuaternion(q);
+    pos.set([v.x, v.y, v.z], i * 3);
+    const c = cols[(Math.random() * cols.length) | 0]; col.set([c.r, c.g, c.b], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 7, map: dotTex, vertexColors: true, transparent: true, opacity: .6, depthWrite: false, blending: THREE.AdditiveBlending }));
+  // halo diffus le long de la bande
+  for (let k = 0; k < 28; k++) {
+    const a = k / 28 * Math.PI * 2;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: ['#2b1f6e', '#14306b', '#4a1a5e', '#3a2a1a'][k % 4], transparent: true, opacity: .45, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    s.position.copy(new THREE.Vector3(Math.cos(a) * 3600, 0, Math.sin(a) * 3600).applyQuaternion(q));
+    s.scale.setScalar(1400 + Math.random() * 900); pts.add(s);
+  }
+  return pts;
+}
+const milky = makeMilkyWay(); scene.add(milky);
 
 // Nébuleuses (sprites colorés)
 ['#3b1d8f', '#0f4c8a', '#7a1f6e', '#123d6b'].forEach((c, i) => {
@@ -259,7 +286,7 @@ function drawPanel(slide, i, total, active) {
   g.clearRect(0, 0, PW, PH);
   // fond
   const bg = g.createLinearGradient(0, 0, 0, PH);
-  bg.addColorStop(0, `rgba(10,60,80,${active ? .55 : .35})`); bg.addColorStop(1, 'rgba(0,20,40,.25)');
+  bg.addColorStop(0, 'rgba(4,28,40,.92)'); bg.addColorStop(1, 'rgba(1,10,22,.88)');
   g.fillStyle = bg;
   const cut = 40;
   g.beginPath(); g.moveTo(cut, 0); g.lineTo(PW, 0); g.lineTo(PW, PH - cut); g.lineTo(PW - cut, PH); g.lineTo(0, PH); g.lineTo(0, cut); g.closePath(); g.fill();
@@ -273,7 +300,7 @@ function drawPanel(slide, i, total, active) {
   g.fillText(`[ ${String(i + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')} ]  ${slide.tag}`, 60, 80);
   g.fillRect(60, 100, 260, 3); g.globalAlpha = .4; g.fillRect(330, 100, PW - 400, 1); g.globalAlpha = 1;
   // titre
-  g.fillStyle = '#ffffff'; g.shadowColor = col; g.shadowBlur = 25;
+  g.fillStyle = '#bff8ff'; g.shadowColor = col; g.shadowBlur = 8;
   g.font = '900 76px Orbitron, sans-serif'; g.fillText(slide.title.toUpperCase(), 60, 210);
   g.shadowBlur = 0;
   // contenu
@@ -282,7 +309,7 @@ function drawPanel(slide, i, total, active) {
     slide.stats.forEach(([v, l], k) => {
       const x = 60 + k * w;
       g.strokeStyle = 'rgba(78,240,255,.5)'; g.lineWidth = 2; g.strokeRect(x + 10, 270, w - 30, 250);
-      g.fillStyle = '#fff'; g.shadowColor = col; g.shadowBlur = 20; g.font = '900 84px Orbitron, sans-serif';
+      g.fillStyle = '#bff8ff'; g.shadowColor = col; g.shadowBlur = 8; g.font = '900 84px Orbitron, sans-serif';
       g.fillText(v, x + 34, 410); g.shadowBlur = 0;
       g.fillStyle = col; g.font = '600 32px Rajdhani, sans-serif'; g.fillText(l.toUpperCase(), x + 36, 475);
     });
@@ -292,7 +319,7 @@ function drawPanel(slide, i, total, active) {
       if (!t) return;
       const y = 310 + k * 80;
       g.fillStyle = col; g.save(); g.translate(78, y - 14); g.rotate(Math.PI / 4); g.fillRect(-7, -7, 14, 14); g.restore();
-      g.fillStyle = '#e6fbff'; g.fillText(t, 112, y);
+      g.fillStyle = '#d4f6ff'; g.fillText(t, 112, y);
     });
   }
   // pied
@@ -307,7 +334,7 @@ const panels = [];
 const N = DECK.slides.length, R = 420;
 DECK.slides.forEach((s, i) => {
   const a = i / N * Math.PI * 2;
-  const mat = new THREE.MeshBasicMaterial({ map: drawPanel(s, i, N, false), transparent: true, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+  const mat = new THREE.MeshBasicMaterial({ map: drawPanel(s, i, N, false), transparent: true, side: THREE.DoubleSide, alphaTest: 0.05 });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(256, 160), mat);
   mesh.position.set(Math.sin(a) * R, 10, Math.cos(a) * R);
   mesh.lookAt(0, 10, 0); mesh.rotateY(Math.PI); // face vers l'extérieur
@@ -377,13 +404,13 @@ function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
   galaxy.rotation.y = t * 0.012;
-  stars.rotation.y = t * 0.003;
+  stars.rotation.y = t * 0.003; milky.rotation.y = t * 0.004;
   globe.rotation.y = t * 0.25; globeInner.rotation.y = -t * 0.5; globeInner.rotation.x = t * 0.3;
   rings[0].rotation.y = t * 0.4; rings[1].rotation.y = -t * 0.6; rings[2].rotation.y = t * 0.8;
   rings[4].rotation.y = -t * 0.08; ticks.rotation.y = t * 0.05;
   dust.rotation.y = t * 0.02;
   glow.material.opacity = .45 + Math.sin(t * 2) * .12;
-  panels.forEach((p, i) => { p.position.y = p.userData.baseY + Math.sin(t * .8 + i) * 6; p.material.opacity = i === current ? 1 : .7; });
+  panels.forEach((p, i) => { p.position.y = p.userData.baseY + Math.sin(t * .8 + i) * 6; p.material.opacity = i === current ? 1 : .85; });
 
   if (tween) {
     tween.t = Math.min(1, tween.t + 0.018);
