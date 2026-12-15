@@ -51,6 +51,11 @@
     background: linear-gradient(180deg, rgba(4,28,40,.94), rgba(1,10,22,.92)); border: 1px solid var(--holo); box-shadow: 0 0 30px rgba(78,240,255,.25); padding: 22px 24px 24px;
     clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px); }
   #card.open { opacity: 1; transform: translate(0, -50%); pointer-events: auto; }
+  #cNotif { display: none; margin: 0 0 12px; padding: 10px 12px; border: 1px solid; font-size: 16px; line-height: 1.3; color: #fff; }
+  #cNotif.alert { border-color: #ff3b4d; background: rgba(255,59,77,.14); } #cNotif.action { border-color: #ff9f1a; background: rgba(255,159,26,.14); }
+  #cNotif b { display: block; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px; margin-bottom: 4px; } #cNotif.alert b { color: #ff6b78; } #cNotif.action b { color: #ffb84d; }
+  #cDone { margin-top: 8px; background: rgba(255,159,26,.25); border: 1px solid #ff9f1a; color: #ffd08a; font-family: 'Orbitron'; font-size: 11px; letter-spacing: 2px; padding: 5px 12px; cursor: pointer; }
+  body.fond #cDone { display: none !important; }
   #cClose { position: absolute; top: 8px; right: 14px; background: none; border: 0; color: var(--holo); font-size: 24px; cursor: pointer; }
   #cPil { font-family: 'Orbitron'; font-size: 10px; letter-spacing: 2px; opacity: .75; }
   #card h2 { font-family: 'Orbitron'; font-size: 20px; line-height: 1.2; color: #bff8ff; text-shadow: 0 0 10px var(--holo); margin: 10px 0 12px; text-transform: uppercase; }
@@ -88,7 +93,7 @@
 <div class="hud scanline"></div>
 
 <div class="hud hud-title"><h1 id="deckTitle">PRÉSENTATION</h1><small>HOLOGRAPHIC INTERFACE // MK-I</small></div>
-<div class="hud hud-status">SYS <span>EN LIGNE</span><br>RENDU <span id="fps">--</span> FPS<br>MODULES <span id="modCount">--</span></div>
+<div class="hud hud-status">SYS <span>EN LIGNE</span><br>RENDU <span id="fps">--</span> FPS<br>ALERTES <span id="alertCount">0</span></div>
 <div class="hud hud-clock"><span id="clock">--:--:--</span><br>SECTEUR <span>VOIE LACTÉE</span></div>
 <div class="hud hud-counter"><span id="cur">01</span><small> / <span id="tot">--</span></small></div>
 <div class="hud hud-help">← → : piliers · CLIC PLANÈTE : fiche du moyen<br>GLISSER : tourner · MOLETTE : zoom<br><b style="color:#3dffb0">● AUTO</b> &nbsp;<b style="color:#ffc04d">● SEMI</b> &nbsp;<b style="color:#b8c7da">● MANUEL</b> &nbsp;<b style="color:#ff5ad1">◎ PARETO</b></div>
@@ -98,7 +103,8 @@
   <div class="c-top"><span id="cPil"></span></div>
   <h2 id="cName"></h2>
   <div class="c-tags"><span id="cLvl"></span><span id="cPar">◎ PARETO</span></div>
-  <dl><dt>QUOI</dt><dd id="cQuoi"></dd><dt>COMMENT</dt><dd id="cComment"></dd><div id="cTimeRow"><dt>TIMEBOX</dt><dd id="cTime"></dd></div><dt>KPI</dt><dd id="cKpi" class="kpi"></dd></dl>
+  <div id="cNotif"><b id="cNotifT"></b><span id="cNotifM"></span><button id="cDone">FAIT ✓</button></div>
+  <dl><dt>QUOI</dt><dd id="cQuoi"></dd><dt>COMMENT</dt><dd id="cComment"></dd><div id="cTimeRow"><dt>TIMEBOX</dt><dd id="cTime"></dd></div><dt>KPI</dt><dd id="cKpi" class="kpi"></dd><dt>SUIVI</dt><dd id="cSrc" style="font-size:13px;letter-spacing:1px"></dd></dl>
 </div>
 
 <script type="importmap">
@@ -397,6 +403,66 @@ const dustG = new THREE.BufferGeometry(); dustG.setAttribute('position', new THR
 const dust = new THREE.Points(dustG, new THREE.PointsMaterial({ size: 3, map: dotTex, color: HOLO, transparent: true, opacity: .7, depthWrite: false, blending: THREE.AdditiveBlending }));
 holo.add(dust);
 
+// ---------- Notifications : chiffre hors cible ou action à faire -> signal sur la planète ----------
+// type 'alert' = un chiffre est hors cible (rouge) ; 'action' = une action est à faire à cette date (orange)
+const NOW = new Date(), DOW = NOW.getDay(), DOM = NOW.getDate(), HR = NOW.getHours();
+const p2 = n => String(n).padStart(2, '0');
+const dayKey = `${NOW.getFullYear()}-${p2(NOW.getMonth() + 1)}-${p2(DOM)}`, monthKey = dayKey.slice(0, 7);
+const weekKey = (() => { const m = new Date(NOW); m.setDate(DOM - ((DOW + 6) % 7)); return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())}`; })();
+const cycStart = DOM >= 8 ? new Date(NOW.getFullYear(), NOW.getMonth(), 8) : new Date(NOW.getFullYear(), NOW.getMonth() - 1, 8);
+const cycEnd = new Date(cycStart.getFullYear(), cycStart.getMonth() + 1, 8);
+const elapsed = Math.max(0.05, (NOW - cycStart) / (cycEnd - cycStart));
+const nDemos = (LIVE.demosJ1 || 0), nToday = (LIVE.demosToday || 0);
+const lowSdr = Object.entries(LIVE.callsBySdr || {}).filter(([, v]) => v < 180);
+const projected = LIVE.curHeld + LIVE.curToHold, expected = LIVE.refTarget * elapsed;
+// [nom du moyen, condition, type, message, période d'acquittement (action seulement)]
+const RULES = [
+  ['Suivi booked / held', LIVE.heldWeek < 10, 'alert', `${LIVE.week} : ${LIVE.heldWeek} held · cible ≥ 10 / sem.`],
+  ['Taux de show-up', LIVE.showPct < 85, 'alert', `Show rate ${LIVE.showPct} % · cible 85 %`],
+  ['Projection fin de mois', projected < expected * 0.8, 'alert', `Projection ${projected} / ${LIVE.refTarget} (${LIVE.curHeld} held + ${LIVE.curToHold} à tenir) · attendu ≈ ${Math.round(expected)} à ce stade`],
+  ["Alerte baisse d'activité", lowSdr.length > 0, 'alert', `Sous 180 calls / sem. : ${lowSdr.map(([k, v]) => `${k} ${v}`).join(' · ')}`],
+  ['Rappel J-1 prospect', nDemos > 0, 'action', `${nDemos} démo(s) demain : envoyer l'email de rappel aujourd'hui`, dayKey],
+  ['Alerte démos non confirmées', nDemos + nToday > 0, 'action', `${nToday} démo(s) aujourd'hui, ${nDemos} demain : confirmer chaque démo avant J-1`, dayKey],
+  ['Réallocation des leads', DOM >= 13 && DOM <= 16, 'action', "Point mi-mois (15 min) : comparer les pipes, réattribuer si un SDR est < 50 % de son objectif", monthKey],
+  ['Reporting 1:1 Sheet', DOW === 1, 'action', 'Lundi : la Manager View doit être remplie avant 10 h', weekKey],
+  ['Report hebdo manager', DOW === 1, 'action', 'Lundi : envoyer le report hebdo au manager (< 15 min)', weekKey],
+  ['Récap hebdo Slack', DOW === 5, 'action', 'Vendredi : clore la semaine avec le récap Slack', weekKey],
+  ['Leaderboard Slack', DOW >= 1 && DOW <= 5 && HR >= 17, 'action', 'Poster le classement booked / held avant 18 h', dayKey],
+  ['Bilan mensuel', DOM <= 7, 'action', `Clore le mois avant le 7 (il reste ${8 - DOM} j)`, monthKey],
+  ['Analyse globale FR', DOM <= 7, 'action', `Mettre la Sheet à jour avant le 7 (il reste ${8 - DOM} j)`, monthKey],
+  ['Objectifs mensuels', DOM <= 3, 'action', 'Début de mois : donner un objectif held + un objectif de compétence à chaque SDR', monthKey],
+  ['Rituel fin de mois', DOM >= 25 || DOM <= 7, 'action', 'Sprint final du 25 au 7 : point quotidien sur le reste à faire', dayKey],
+];
+const IDX = {}; PILLARS.forEach((P, pi) => P.moyens.forEach((m, mi) => IDX[m[0]] = [pi, mi]));
+const ackGet = k => { try { return localStorage.getItem('ack:' + k) === '1'; } catch (e) { return false; } };
+const ackSet = k => { try { localStorage.setItem('ack:' + k, '1'); } catch (e) {} };
+function computeAlerts() {
+  const out = {};
+  RULES.forEach(([name, on, type, msg, period]) => {
+    const ix = IDX[name]; if (!on || !ix) return;
+    const key = ix.join('-') + ':' + (period || '');
+    if (type === 'action' && ackGet(key)) return;
+    out[ix.join('-')] = { type, msg, key: type === 'action' ? key : null };
+  });
+  return out;
+}
+let ALERTS = computeAlerts();
+// Suivi de chaque moyen : chiffre HubSpot en direct, rappel calendrier, ou aucune donnée
+const SRC_LIVE = new Set(['Suivi booked / held', 'Projection fin de mois', 'Taux de show-up', 'Alerte démos non confirmées', 'Rappel J-1 prospect', 'KPI individuels', "Alerte baisse d'activité", 'Objectifs mensuels', 'Forecast fin de mois']);
+const SRC_CAL = new Set(RULES.map(r => r[0]));
+const srcOf = name => SRC_LIVE.has(name) ? ['HUBSPOT EN DIRECT', '#3dffb0'] : SRC_CAL.has(name) ? ['RAPPEL CALENDRIER (fait / pas fait non suivi)', '#ffc04d'] : ['AUCUNE DONNÉE — À SUIVRE À LA MAIN', '#b8c7da'];
+const alertCounts = pi => { let a = 0, c = 0; PILLARS[pi].moyens.forEach((_, mi) => { const x = ALERTS[pi + '-' + mi]; if (x) x.type === 'alert' ? a++ : c++; }); return [a, c]; };
+const badgeTex = type => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  const col = type === 'alert' ? '#ff3b4d' : '#ff9f1a';
+  g.fillStyle = col; g.shadowColor = col; g.shadowBlur = 10; g.beginPath(); g.arc(32, 32, 24, 0, 7); g.fill(); g.shadowBlur = 0;
+  g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 5; g.lineCap = 'round';
+  if (type === 'alert') { g.beginPath(); g.moveTo(32, 16); g.lineTo(32, 36); g.stroke(); g.beginPath(); g.arc(32, 46, 3.2, 0, 7); g.fill(); }
+  else { g.lineWidth = 4; g.beginPath(); g.arc(32, 32, 14, 0, 7); g.stroke(); g.beginPath(); g.moveTo(32, 23); g.lineTo(32, 32); g.lineTo(39, 36); g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+};
+const BADGE = { alert: badgeTex('alert'), action: badgeTex('action') };
+
 // ---------- Panneaux (canvas -> texture) ----------
 const PW = 1024, PH = 640;
 const rr = (g, t, x, y, maxW, font) => { let s = parseInt(font); do { g.font = font.replace(/\d+px/, s + 'px'); s -= 2; } while (g.measureText(t).width > maxW && s > 14); g.fillText(t, x, y); };
@@ -431,6 +497,10 @@ function drawPanel(slide, i, total, active) {
     g.font = '600 25px Rajdhani, sans-serif'; g.fillStyle = '#d4f6ff';
     OBJECTIF.chips.forEach((t, k) => { g.fillText('◆ ' + t, 66 + (k % 2) * 470, 474 + Math.floor(k / 2) * 40); });
     g.fillStyle = 'rgba(78,240,255,.7)'; rr(g, OBJECTIF.note, 60, 590, PW - 120, '500 19px Rajdhani, sans-serif');
+    { const all = Object.values(ALERTS), na = all.filter(a => a.type === 'alert').length, nc = all.length - na; g.textAlign = 'right'; g.font = '600 20px Orbitron, sans-serif'; let rx = PW - 60;
+      if (nc) { g.fillStyle = '#ff9f1a'; const t2 = `${nc} ACTION${nc > 1 ? 'S' : ''}`; g.fillText(t2, rx, 74); rx -= g.measureText(t2).width + 24; }
+      if (na) { g.fillStyle = '#ff3b4d'; g.fillText(`${na} ALERTE${na > 1 ? 'S' : ''}`, rx, 74); }
+      g.textAlign = 'left'; }
   } else {
     const P = PILLARS[slide.idx];
     g.font = '900 62px Orbitron, sans-serif'; g.fillText(P.name.toUpperCase(), 60, 170);
@@ -439,8 +509,15 @@ function drawPanel(slide, i, total, active) {
       const x = 60 + Math.floor(k / 4) * 470, y = 292 + (k % 4) * 66;
       g.fillStyle = LV[m[1]].c; g.shadowColor = LV[m[1]].c; g.shadowBlur = 12; g.beginPath(); g.arc(x + 14, y - 11, 11, 0, 7); g.fill(); g.shadowBlur = 0;
       if (m[2]) { g.strokeStyle = '#ff5ad1'; g.lineWidth = 3; g.beginPath(); g.arc(x + 14, y - 11, 18, 0, 7); g.stroke(); }
-      g.fillStyle = '#d4f6ff'; rr(g, m[0], x + 46, y, 395, '600 31px Rajdhani, sans-serif');
+      g.fillStyle = '#d4f6ff'; rr(g, m[0], x + 46, y, 380, '600 31px Rajdhani, sans-serif');
+      const al = ALERTS[slide.idx + '-' + k];
+      if (al) { const bx = x + 46 + Math.min(g.measureText(m[0]).width, 380) + 22; g.drawImage(BADGE[al.type].image, bx - 15, y - 28, 30, 30); }
     });
+    { const [na, nc] = alertCounts(slide.idx); if (na + nc) { g.textAlign = 'right'; g.font = '600 20px Orbitron, sans-serif';
+      g.fillStyle = '#ff3b4d'; const t2 = nc ? `${nc} ACTION${nc > 1 ? 'S' : ''}` : ''; let rx = PW - 60;
+      if (t2) { g.fillStyle = '#ff9f1a'; g.fillText(t2, rx, 74); rx -= g.measureText(t2).width + 24; }
+      if (na) { g.fillStyle = '#ff3b4d'; g.fillText(`${na} ALERTE${na > 1 ? 'S' : ''}`, rx, 74); }
+      g.textAlign = 'left'; } }
     const cnt = { A: 0, S: 0, M: 0 }; P.moyens.forEach(m => cnt[m[1]]++);
     g.font = '500 19px Orbitron, sans-serif'; let fx = 60;
     [['A', 'AUTO'], ['S', 'SEMI'], ['M', 'MANUEL']].forEach(([k, n]) => { g.fillStyle = LV[k].c; const t = `● ${cnt[k]} ${n}`; g.fillText(t, fx, PH - 40); fx += g.measureText(t).width + 30; });
@@ -536,11 +613,24 @@ PILLARS.forEach((P, pi) => {
     let ring = null;
     if (par) { ring = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex, color: '#ff5ad1', transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false })); ring.scale.setScalar(r * 3.1); grp.add(ring); }
     const label = makeLabel(m[0], lv.c); label.position.set(0, -(r + 14), 0); grp.add(label);
+    const badge = new THREE.Sprite(new THREE.SpriteMaterial({ map: BADGE.alert, transparent: true, depthTest: false, depthWrite: false }));
+    badge.scale.setScalar(r * 1.9); badge.position.set(r * 1.25, r * 1.25, 0); badge.renderOrder = 11; badge.visible = false; grp.add(badge);
     sys.add(grp);
-    const p = { grp, mesh, glow, ring, label, pi, mi, m, r, ang0: mi / 8 * Math.PI * 2 + pi };
+    const p = { grp, mesh, glow, ring, label, badge, pi, mi, m, r, ang0: mi / 8 * Math.PI * 2 + pi, baseGlow: new THREE.Color(lv.c) };
     mesh.userData.planet = p; planets.push(p);
   });
 });
+function applyAlerts() {
+  planets.forEach(p => {
+    const a = ALERTS[p.pi + '-' + p.mi]; p.alert = a || null;
+    p.badge.visible = !!a;
+    if (a) p.badge.material.map = BADGE[a.type];
+    p.glow.material.color.set(a ? (a.type === 'alert' ? '#ff3b4d' : '#ff9f1a') : p.baseGlow);
+  });
+  const total = Object.keys(ALERTS).length; const el = document.getElementById('alertCount');
+  if (el) { el.textContent = total; el.style.color = total ? '#ff5a5a' : '#fff'; }
+}
+applyAlerts();
 // faisceaux hologramme -> étoiles
 starPos.forEach(v => scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -120, 0), v.clone()]), lineMat(.18))));
 
@@ -557,8 +647,18 @@ function showCard(p) {
   document.getElementById('cComment').textContent = comment;
   document.getElementById('cTime').textContent = time; document.getElementById('cTimeRow').style.display = time ? '' : 'none';
   document.getElementById('cKpi').textContent = kpi;
+  const al = ALERTS[p.pi + '-' + p.mi], nb = document.getElementById('cNotif');
+  nb.style.display = al ? '' : 'none';
+  if (al) { nb.className = al.type; document.getElementById('cNotifT').textContent = al.type === 'alert' ? '⚠ CHIFFRE HORS CIBLE' : '⏰ ACTION À FAIRE'; document.getElementById('cNotifM').textContent = al.msg; document.getElementById('cDone').style.display = al.key ? '' : 'none'; }
+  const [st, sc] = srcOf(name); const se = document.getElementById('cSrc'); se.textContent = st; se.style.color = sc;
   cardEl.classList.add('open');
 }
+document.getElementById('cDone').onclick = () => {
+  if (!selected) return; const a = ALERTS[selected.pi + '-' + selected.mi]; if (!a || !a.key) return;
+  ackSet(a.key); ALERTS = computeAlerts(); applyAlerts(); showCard(selected);
+  panels.forEach((pn, i) => { if (i) pn.material.map = drawPanel(DECK.slides[i], i, N, i === current); });
+  panels[0].material.map = drawPanel(DECK.slides[0], 0, N, current === 0);
+};
 function hideCard() { selected = null; cardEl.classList.remove('open'); }
 function selectPlanet(p) {
   if (current !== p.pi + 1) go(p.pi + 1, true);
@@ -651,6 +751,8 @@ function animate() {
     const sc = p === selected ? 1.5 + Math.sin(t * 4) * .08 : p === hover ? 1.3 : 1;
     p.mesh.scale.setScalar(sc);
     if (p.ring) p.ring.material.opacity = .65 + Math.sin(t * 2 + p.mi) * .3;
+    if (p.alert) { const k = 1 + Math.sin(t * 5 + p.mi) * .18; p.badge.scale.setScalar(p.r * 1.9 * k); p.glow.scale.setScalar(p.r * (4.6 + Math.sin(t * 5 + p.mi) * 1.1)); p.label.material.opacity = Math.max(p.label.material.opacity, .9); }
+    else p.glow.scale.setScalar(p.r * 4.2);
   });
 
   if (tween) {
