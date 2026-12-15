@@ -1,0 +1,10 @@
+{
+  "asOf": "2026-12-15T11:00:00Z",
+  "refLabel": "Novembre", "refHeld": 25, "refTarget": 40,
+  "curLabel": "Décembre", "curHeld": 2, "curToHold": 2,
+  "showPct": 78, "showHeld": 116, "showBooked": 148,
+  "week": "S50", "callsAvg": 239, "minAvg": 233,
+  "callsBySdr": { "Corentin": 306, "Estelle": 214, "Adrien": 196 },
+  "prevWeek": "S49", "heldPrevWeek": 4, "heldWeek": 3,
+  "refBySdr": { "Adrien": 9, "Estelle": 9, "Corentin": 7 }
+}

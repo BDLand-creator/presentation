@@ -35,6 +35,26 @@ launchctl bootstrap "gui/$(id -u)" "$PLIST"
 sleep 1
 curl -fsS -o /dev/null "http://localhost:$PORT/" && echo "   serveur OK sur $URL"
 
+echo "→ Synchronisation horaire des chiffres HubSpot (git pull + copie)"
+SYNC_LABEL="com.presentation.holo.sync"
+SYNC_PLIST="$HOME/Library/LaunchAgents/$SYNC_LABEL.plist"
+cat > "$SYNC_PLIST" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>$SYNC_LABEL</string>
+  <key>ProgramArguments</key><array>
+    <string>/bin/bash</string><string>-c</string>
+    <string>cd "$SRC" &amp;&amp; /usr/bin/git pull --ff-only -q &amp;&amp; /usr/bin/rsync -a --delete --exclude .git --exclude mac "$SRC/" "$DEST/"</string>
+  </array>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>RunAtLoad</key><true/>
+  <key>StandardErrorPath</key><string>/tmp/$SYNC_LABEL.log</string>
+</dict></plist>
+PL
+launchctl bootout "gui/$(id -u)/$SYNC_LABEL" 2>/dev/null || true
+launchctl bootstrap "gui/$(id -u)" "$SYNC_PLIST"
+
 if ! command -v brew >/dev/null; then
   echo "✗ Homebrew absent. Installe-le (https://brew.sh) puis relance ce script,"
   echo "  ou installe Plash et WebViewScreenSaver à la main."

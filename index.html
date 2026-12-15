@@ -118,21 +118,27 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 /* =========================================================
    CONTENU — modifie uniquement ce bloc pour changer les slides
    ========================================================= */
+// Chiffres réels (HubSpot) : live.json est mis à jour toutes les heures ; valeurs par défaut si indisponible
+let LIVE = { asOf: '', refLabel: 'Novembre', refHeld: 25, refTarget: 40, curLabel: 'Décembre', curHeld: 2, curToHold: 2, showPct: 78, showHeld: 116, showBooked: 148, week: 'S50', callsAvg: 239, minAvg: 233, callsBySdr: { Corentin: 306, Estelle: 214, Adrien: 196 }, prevWeek: 'S49', heldPrevWeek: 4, heldWeek: 3, refBySdr: { Adrien: 9, Estelle: 9, Corentin: 7 } };
+try { const r = await fetch('live.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) LIVE = { ...LIVE, ...(await r.json()) }; } catch (e) {}
+const asOfTxt = LIVE.asOf ? new Date(LIVE.asOf).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '15/12';
+const refPct = Math.round(LIVE.refHeld / LIVE.refTarget * 100);
+const sdrs = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(' · ');
 // Niveau d'automatisation : A = automatisé · S = semi-auto (l'IA prépare, tu valides) · M = manuel
 // Moyen = [nom, niveau, pareto(1/0), QUOI, COMMENT, TIMEBOX, KPI]
 const OBJECTIF = {
   title: 'Mandala Team Lead SDR',
   big: '100 % des démos held', sub: 'chaque mois · 8 piliers · 64 moyens',
-  stats: [['25 / 40', 'Novembre held · 63 %'], ['2 held', 'Décembre au 15/12 · 2 à tenir'], ['78 → 85 %', 'Show rate (depuis juin)']],
-  chips: ['Décideur joint 13 → 15 %', 'Connecté → booké 9,7 → 12 %', 'Atteinte 2026 93 % · T3 100 %', 'Calls / SDR / sem. 239 (S50) → 250+'],
-  note: 'HubSpot au 15/12/2026 (Adrien, Estelle, Corentin) · 6 automatisés (9 %) · 21 semi-auto (33 %) · 37 manuels (58 %)',
+  stats: [[`${LIVE.refHeld} / ${LIVE.refTarget}`, `${LIVE.refLabel} held · ${refPct} %`], [`${LIVE.curHeld} held`, `${LIVE.curLabel} · ${LIVE.curToHold} à tenir`], [`${LIVE.showPct} → 85 %`, 'Show rate (depuis juin)']],
+  chips: ['Décideur joint 13 → 15 %', 'Connecté → booké 9,7 → 12 %', 'Atteinte 2026 93 % · T3 100 %', `Calls / SDR / sem. ${LIVE.callsAvg} (${LIVE.week}) → 250+`],
+  note: `HubSpot ${asOfTxt} (Adrien, Estelle, Corentin) · 6 automatisés (9 %) · 21 semi-auto (33 %) · 37 manuels (58 %)`,
 };
 const PILLARS = [
-  { name: 'Pilotage pipe', kpi: 'Nov. : 25 / 40 held · Déc. : 2 held au 15/12', moyens: [
-    ['Suivi booked / held', 'A', 1, "Voir chaque jour où en est l'équipe par rapport à l'objectif.", 'Cockpit SDR branché sur HubSpot ; held = passage de Meeting Booked à Discovery.', '', 'Cible : ≥ 10 held / sem. équipe · HubSpot : S49 4 · S50 3'],
+  { name: 'Pilotage pipe', kpi: `${LIVE.refLabel.slice(0, 3)}. : ${LIVE.refHeld} / ${LIVE.refTarget} held · ${LIVE.curLabel.slice(0, 3)}. : ${LIVE.curHeld} held`, moyens: [
+    ['Suivi booked / held', 'A', 1, "Voir chaque jour où en est l'équipe par rapport à l'objectif.", 'Cockpit SDR branché sur HubSpot ; held = passage de Meeting Booked à Discovery.', '', `Cible : ≥ 10 held / sem. équipe · HubSpot : ${LIVE.prevWeek} ${LIVE.heldPrevWeek} · ${LIVE.week} ${LIVE.heldWeek}`],
     ['Projection fin de mois', 'S', 0, 'Estimer le held final, démos jusqu\'au 7 incluses.', 'Démos bookées × taux de show-up par SDR ; tu ajustes selon le contexte.', '', 'Cible : écart forecast / réel ≤ 10 %'],
     ['Alerte démos non confirmées', 'M', 1, 'Repérer les démos à risque de no-show.', 'Workflow HubSpot : alerte Slack si pas de confirmation 24 h avant la démo.', '', 'Cible : 100 % des démos confirmées à J-1'],
-    ['Taux de show-up', 'M', 0, 'Mesurer held ÷ booked pour chaque SDR.', 'Rapport HubSpot hebdo envoyé automatiquement le lundi matin.', '', 'Réf. 80 % (177/222) → cible 85 % · 3 SDR depuis juin : 78 % (116/148)'],
+    ['Taux de show-up', 'M', 0, 'Mesurer held ÷ booked pour chaque SDR.', 'Rapport HubSpot hebdo envoyé automatiquement le lundi matin.', '', `Réf. 80 % (177/222) → cible 85 % · 3 SDR depuis juin : ${LIVE.showPct} % (${LIVE.showHeld}/${LIVE.showBooked})`],
     ['Radar lost et deals', 'S', 0, 'Savoir quels deals sont perdus ou vont sortir.', 'Skill Radar Pipe : résumé quotidien des notes Modjo et des lost.', '', 'Cible : 0 deal chaud perdu sans relance'],
     ['Rappel J-1 prospect', 'M', 1, 'Réduire les no-shows côté prospect.', 'Séquence HubSpot : email de rappel la veille avec le lien de la démo.', '', 'Réf. no-show / report 32 % → cible ≤ 20 %'],
     ['Réallocation des leads', 'M', 1, 'Redonner du volume au SDR en retard.', 'À mi-mois, tu compares les pipes et tu réattribues des comptes chauds.', '15 min le 15 du mois', 'Déclencheur : SDR < 50 % de son objectif au 15'],
@@ -150,12 +156,12 @@ const PILLARS = [
   ] },
   { name: '1:1 et suivi', kpi: '100 % des SDR à ≥ 100 % de leur objectif', moyens: [
     ['Reporting 1:1 Sheet', 'A', 0, "Avoir les chiffres de chaque SDR avant le 1:1.", 'Tâche programmée du lundi qui remplit la Manager View.', '', 'Cible : rempli chaque lundi avant 10 h'],
-    ['KPI individuels', 'A', 0, 'Suivre activité et résultats par SDR.', 'Calls, connexions, booked et held mis à jour depuis HubSpot.', '', 'S49 : 257 calls · 243 min · S50 : 239 calls · 233 min / SDR / sem.'],
-    ["Alerte baisse d'activité", 'S', 0, 'Détecter tôt un SDR qui décroche.', "Alerte si l'activité passe sous 70 % de sa moyenne sur 3 jours.", '', 'Seuil : < 180 calls / sem. · S50 : Corentin 306 · Estelle 214 · Adrien 196'],
+    ['KPI individuels', 'A', 0, 'Suivre activité et résultats par SDR.', 'Calls, connexions, booked et held mis à jour depuis HubSpot.', '', `S49 : 257 calls · 243 min · ${LIVE.week} : ${LIVE.callsAvg} calls · ${LIVE.minAvg} min / SDR / sem.`],
+    ["Alerte baisse d'activité", 'S', 0, 'Détecter tôt un SDR qui décroche.', "Alerte si l'activité passe sous 70 % de sa moyenne sur 3 jours.", '', `Seuil : < 180 calls / sem. · ${LIVE.week} : ${sdrs(LIVE.callsBySdr)}`],
     ['Prépa du 1:1', 'S', 0, 'Arriver au 1:1 avec des sujets concrets.', "L'IA résume pipe, calls et notes ; tu retiens 2 sujets.", '15 min par SDR', 'Cible : 15 min de prépa max'],
     ["Plan d'action suivi", 'S', 0, 'Transformer le 1:1 en engagements.', "Actions notées dans la Sheet, l'IA rappelle les échéances.", '', 'Cible : ≥ 80 % des actions tenues'],
     ['1:1 hebdo', 'M', 0, 'Coacher et écouter chaque SDR.', '30 min : chiffres, une compétence à travailler, blocages, moral.', '30 min, cadre à ne pas compresser', 'Cible : 1 / SDR / sem., 0 annulé'],
-    ['Objectifs mensuels', 'M', 0, 'Donner une cible claire à chaque SDR.', "Début de mois : un objectif held et un objectif de compétence.", '', 'Réf. nov. : Adrien 12 · Estelle 10 · Corentin 4 · held réel : 9 · 9 · 7'],
+    ['Objectifs mensuels', 'M', 0, 'Donner une cible claire à chaque SDR.', "Début de mois : un objectif held et un objectif de compétence.", '', `Réf. nov. : Adrien 12 · Estelle 10 · Corentin 4 · held réel ${LIVE.refLabel.slice(0, 3).toLowerCase()}. : ${Object.values(LIVE.refBySdr).join(' · ')}`],
     ['Feedback rapide', 'M', 0, 'Renforcer les bons comportements.', "Message direct le jour même dès qu'un call ou une démo est réussi.", '', 'Cible : ≥ 2 feedbacks / SDR / sem.'],
   ] },
   { name: 'Prospection', kpi: 'Décideur joint 13 % → 15 %', moyens: [
@@ -184,7 +190,7 @@ const PILLARS = [
     ['Report hebdo manager', 'M', 0, 'Informer ton manager sans y passer 1 h.', "L'IA rédige depuis le Cockpit ; tu ajoutes le contexte.", '15 min', 'Cible : envoyé le lundi, < 15 min'],
     ['Bilan mensuel', 'M', 0, 'Clore le mois au 7.', "L'IA compile résultats vs objectif ; tu écris les enseignements.", '45 min', 'Réf. 2026 : 93 % d\'atteinte · T3 100 %'],
     ['Secteurs gagnants', 'M', 0, 'Savoir où concentrer la chasse.', 'Analyse des closed won par secteur sur HubSpot, chaque mois.', '', 'Cible : top 3 secteurs par win rate'],
-    ['Forecast fin de mois', 'S', 0, 'Annoncer un chiffre fiable.', 'Projection automatique ; tu ajustes selon les démos à risque.', '', 'Nov. : 25 / 40 · Déc. : 2 held + 2 à tenir · cible écart ≤ 10 %'],
+    ['Forecast fin de mois', 'S', 0, 'Annoncer un chiffre fiable.', 'Projection automatique ; tu ajustes selon les démos à risque.', '', `${LIVE.refLabel.slice(0, 3)}. : ${LIVE.refHeld} / ${LIVE.refTarget} · ${LIVE.curLabel.slice(0, 3)}. : ${LIVE.curHeld} held + ${LIVE.curToHold} à tenir · cible écart ≤ 10 %`],
     ['Remontée des besoins', 'M', 0, 'Faire remonter la réalité du terrain.', 'Objections et demandes produit partagées avec le marketing chaque mois.', '20 min par mois', 'Cible : 1 synthèse / mois au marketing'],
     ['Présentation résultats', 'M', 0, "Rendre visible le travail de l'équipe.", '10 min en réunion : chiffres, victoires, prochaines priorités.', '10 min', 'Cible : 1 fois / mois en réunion'],
   ] },
@@ -660,6 +666,7 @@ function animate() {
   frames++; if (t - last >= 1) { document.getElementById('fps').textContent = frames; frames = 0; last = t; }
 }
 animate();
+setTimeout(() => location.reload(), 3600 * 1000);
 // Mode fond : parcourt l'objectif, puis chaque pilier et chacun de ses 8 moyens
 if (FOND) {
   const SEQ = [{ s: 0 }];
