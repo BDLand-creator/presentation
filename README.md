@@ -8,7 +8,7 @@ Présentation interactive façon **interface holographique futuriste** : un holo
 
 La galaxie représente le mandala : **100 % des démos held chaque mois**.
 
-- **Hologramme central + panneau haut** = l'objectif (25/40 held en novembre d'après HubSpot, 2 held en décembre au 15/12, show rate, calls par SDR…)
+- **Hologramme central + panneau haut** = l'objectif (décembre en cours en tête, novembre clos : 25/40, d'après HubSpot, show rate, calls par SDR…)
 - **8 systèmes planétaires** = les 8 piliers (Pilotage pipe, Coaching calls, 1:1 et suivi, Prospection, Enablement, Reporting, Onboarding, Animation), chacun avec son panneau
 - **64 planètes** = les 64 moyens. Couleur = automatisation (vert auto · orange semi-auto · gris manuel), anneau rose = case prioritaire Pareto (12)
 - **Clic sur une planète** → fiche : QUOI / COMMENT / TIMEBOX / KPI
