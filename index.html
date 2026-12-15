@@ -1001,6 +1001,97 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 controls.addEventListener('start', () => { tween = null; controls.autoRotate = false; });
 
+
+// ---------- Son Goku sur son nuage, Freezer à ses trousses, à travers la galaxie ----------
+function charTex(draw) {
+  const mk = flip => { const c = document.createElement('canvas'); c.width = c.height = 320; const g = c.getContext('2d'); if (flip) { g.translate(320, 0); g.scale(-1, 1); } draw(g); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return [mk(false), mk(true)];
+}
+const blob = (g, x, y, rx, ry, fill, stroke, rot = 0) => { g.beginPath(); g.ellipse(x, y, rx, ry, rot, 0, 7); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.stroke(); } };
+const poly = (g, pts, fill, stroke) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = stroke; g.lineWidth = 3; g.lineJoin = 'round'; g.stroke(); } };
+const gokuTex = charTex(g => {
+  const K = '#1b1b2a';
+  // nuage magique
+  [[90, 262, 46, 28], [140, 270, 56, 32], [196, 262, 48, 28], [118, 244, 40, 24], [170, 246, 44, 26]].forEach(([x, y, a, b]) => blob(g, x, y, a, b, '#ffd84a', '#e9a800'));
+  [[120, 250, 22, 12], [176, 252, 24, 12]].forEach(([x, y, a, b]) => blob(g, x, y, a, b, '#fff0a0'));
+  // jambes + bottes
+  blob(g, 130, 226, 34, 16, '#ff8a1c', K); blob(g, 176, 232, 34, 15, '#ff8a1c', K);
+  blob(g, 202, 236, 14, 10, '#2a4fd0', K); blob(g, 100, 232, 14, 10, '#2a4fd0', K);
+  // torse
+  g.beginPath(); g.roundRect(112, 140, 64, 92, 18); g.fillStyle = '#ff8a1c'; g.fill(); g.strokeStyle = K; g.lineWidth = 3; g.stroke();
+  poly(g, [[132, 142], [156, 142], [144, 172]], '#2a4fd0', K);
+  g.fillStyle = '#2a4fd0'; g.fillRect(112, 206, 64, 14);
+  // bras tendu vers l'avant
+  g.lineCap = 'round'; g.strokeStyle = K; g.lineWidth = 24; g.beginPath(); g.moveTo(160, 162); g.lineTo(212, 176); g.stroke(); g.strokeStyle = '#ff8a1c'; g.lineWidth = 19; g.beginPath(); g.moveTo(160, 162); g.lineTo(212, 176); g.stroke();
+  blob(g, 214, 177, 12, 11, '#f7c99a', K); g.fillStyle = '#2a4fd0'; g.fillRect(200, 166, 8, 22);
+  // tête
+  blob(g, 144, 104, 31, 33, '#f7c99a', K);
+  poly(g, [[106, 112], [92, 82], [118, 88], [112, 56], [134, 76], [142, 44], [156, 74], [176, 50], [176, 80], [200, 78], [182, 98], [182, 108], [168, 82], [146, 78], [126, 86], [116, 108]], K, K);
+  poly(g, [[110, 86], [96, 60], [122, 70]], K, K);
+  blob(g, 158, 108, 8, 10, '#fff', K); blob(g, 161, 109, 4, 6, K); blob(g, 133, 108, 7, 9, '#fff', K); blob(g, 136, 109, 3.5, 5.5, K);
+  g.strokeStyle = K; g.lineWidth = 3; g.beginPath(); g.moveTo(124, 94); g.lineTo(142, 98); g.moveTo(152, 98); g.lineTo(172, 94); g.stroke();
+  g.beginPath(); g.arc(150, 123, 10, .15, Math.PI - .15); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(150, 123, 9, .2, Math.PI - .2); g.fill();
+});
+const freezerTex = charTex(g => {
+  const K = '#251233', W = '#f3f0fa', P = '#8a3fc7', PD = '#5b2392';
+  // queue
+  g.strokeStyle = K; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.moveTo(112, 200); g.bezierCurveTo(70, 236, 40, 200, 26, 230); g.stroke();
+  g.strokeStyle = W; g.lineWidth = 12; g.beginPath(); g.moveTo(112, 200); g.bezierCurveTo(70, 236, 40, 200, 26, 230); g.stroke();
+  blob(g, 24, 232, 9, 9, P, K);
+  // jambes en vol
+  g.strokeStyle = K; g.lineWidth = 27; g.beginPath(); g.moveTo(132, 206); g.lineTo(84, 228); g.moveTo(150, 208); g.lineTo(98, 252); g.stroke();
+  g.strokeStyle = W; g.lineWidth = 21; g.beginPath(); g.moveTo(132, 206); g.lineTo(84, 228); g.moveTo(150, 208); g.lineTo(98, 252); g.stroke();
+  blob(g, 76, 230, 14, 9, P, K, .4); blob(g, 90, 255, 14, 9, P, K, .6);
+  // torse
+  blob(g, 150, 168, 38, 54, W, K); blob(g, 152, 160, 26, 30, P, K); blob(g, 152, 172, 18, 20, PD);
+  blob(g, 130, 128, 18, 14, P, K); blob(g, 176, 128, 16, 13, P, K); blob(g, 130, 128, 7, 6, '#ff5a4d'); blob(g, 176, 128, 6, 5, '#ff5a4d');
+  // bras tendu vers Goku, doigt pointé + boule de ki
+  g.strokeStyle = K; g.lineWidth = 22; g.beginPath(); g.moveTo(172, 136); g.lineTo(236, 150); g.stroke(); g.strokeStyle = W; g.lineWidth = 16; g.beginPath(); g.moveTo(172, 136); g.lineTo(236, 150); g.stroke();
+  blob(g, 242, 150, 11, 9, W, K); g.strokeStyle = K; g.lineWidth = 4; g.beginPath(); g.moveTo(250, 148); g.lineTo(266, 144); g.stroke();
+  const ki = g.createRadialGradient(272, 143, 2, 272, 143, 24); ki.addColorStop(0, '#fff'); ki.addColorStop(.4, '#ff7ad9'); ki.addColorStop(1, 'rgba(255,60,200,0)'); g.fillStyle = ki; g.beginPath(); g.arc(272, 143, 24, 0, 7); g.fill();
+  // autre bras replié
+  g.strokeStyle = K; g.lineWidth = 20; g.beginPath(); g.moveTo(132, 148); g.lineTo(104, 176); g.stroke(); g.strokeStyle = W; g.lineWidth = 14; g.beginPath(); g.moveTo(132, 148); g.lineTo(104, 176); g.stroke();
+  // tête + dôme violet
+  blob(g, 158, 88, 32, 30, W, K);
+  g.beginPath(); g.ellipse(156, 66, 30, 26, 0, Math.PI, 0); g.fillStyle = P; g.fill(); g.strokeStyle = K; g.lineWidth = 3; g.stroke();
+  blob(g, 152, 55, 8, 5, '#c98cf0');
+  blob(g, 174, 92, 9, 7, '#ff2a3a', K); blob(g, 146, 92, 8, 6, '#ff2a3a', K); blob(g, 176, 92, 3, 3, K); blob(g, 148, 92, 3, 3, K);
+  g.strokeStyle = K; g.lineWidth = 3; g.beginPath(); g.moveTo(140, 80); g.lineTo(158, 86); g.moveTo(168, 85); g.lineTo(186, 80); g.stroke();
+  g.beginPath(); g.moveTo(150, 108); g.quadraticCurveTo(164, 114, 178, 106); g.stroke();
+});
+const dbzSprite = (tex, col, size) => {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex[0], transparent: true, depthWrite: false })); sp.scale.set(size, size, 1); sp.renderOrder = 6; scene.add(sp);
+  const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: col, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending })); gl.scale.set(size * 1.1, size * 1.1, 1); gl.renderOrder = 5; scene.add(gl);
+  return { sp, gl, tex, dir: 1 };
+};
+const goku = dbzSprite(gokuTex, '#ffc83a', 210), frieza = dbzSprite(freezerTex, '#a24dff', 235);
+const kiBall = new THREE.Sprite(new THREE.SpriteMaterial({ map: dotTex, color: '#ff6ad5', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); kiBall.renderOrder = 7; kiBall.visible = false; scene.add(kiBall);
+const NT = 70, trailPos = new Float32Array(NT * 3), trailCol = new Float32Array(NT * 3), trailHist = [];
+for (let i = 0; i < NT; i++) { const k = 1 - i / NT; trailCol.set([1 * k * k, .78 * k * k, .2 * k * k], i * 3); }
+const trailG = new THREE.BufferGeometry(); trailG.setAttribute('position', new THREE.BufferAttribute(trailPos, 3)); trailG.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+const trail = new THREE.Points(trailG, new THREE.PointsMaterial({ size: 22, map: dotTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); trail.frustumCulled = false; scene.add(trail);
+function dbzPath(a, out) {   // grande boucle à travers la galaxie, qui frôle la caméra et les systèmes
+  const R = 1050 + 520 * Math.sin(a * 1.7 + .6);
+  return out.set(Math.cos(a) * R, 120 + Math.sin(a * 2.3) * 140 + Math.sin(a * 5) * 40, Math.sin(a) * R * .85);
+}
+const _pa = new THREE.Vector3(), _pb = new THREE.Vector3(), _sa = new THREE.Vector3(), _sb = new THREE.Vector3();
+function dbzPlace(c, a, t, bob) {
+  dbzPath(a, _pa); dbzPath(a + .01, _pb); _pa.y += Math.sin(t * 2.2 + bob) * 8; _pb.y += Math.sin(t * 2.2 + bob) * 8;
+  c.sp.position.copy(_pa); c.gl.position.copy(_pa);
+  _sa.copy(_pa).project(camera); _sb.copy(_pb).project(camera);
+  const dx = _sb.x - _sa.x, d = dx >= 0 ? 1 : -1;
+  if (Math.abs(dx) > 1e-5 && d !== c.dir) { c.dir = d; c.sp.material.map = c.tex[d > 0 ? 0 : 1]; }
+  c.sp.material.rotation = Math.max(-.25, Math.min(.25, (_sb.y - _sa.y) / (Math.abs(dx) + 1e-4) * .4)) * d;
+  c.gl.material.opacity = .4 + Math.sin(t * 6 + bob) * .12;
+  return _pa;
+}
+let dbzFrame = 0;
+function updateDbz(t) {
+  const a = t * .1, gp = dbzPlace(goku, a, t, 0).clone(), fp = dbzPlace(frieza, a - .12, t, 1.7).clone();
+  if (dbzFrame++ % 2 === 0) { trailHist.unshift(gp.clone().add(_pb.set(0, -22, 0))); if (trailHist.length > NT) trailHist.pop(); trailHist.forEach((v, i) => trailPos.set([v.x + Math.sin(i * 1.3 + t * 3) * 3, v.y + Math.cos(i + t * 2) * 3, v.z], i * 3)); for (let i = trailHist.length; i < NT; i++) trailPos.set([gp.x, gp.y, gp.z], i * 3); trailG.attributes.position.needsUpdate = true; }
+  const u = (t % 7) / 1.8;   // Freezer tire une boule de ki en direction de Goku
+  if (u < 1) { const ahead = dbzPath(a + .06, new THREE.Vector3()); kiBall.visible = true; kiBall.position.copy(fp).lerp(ahead, u); kiBall.scale.setScalar(26 + Math.sin(t * 30) * 5); } else kiBall.visible = false;
+}
 // ---------- Boucle ----------
 const clock = new THREE.Clock(); let frames = 0, last = 0;
 function animate() {
@@ -1030,6 +1121,7 @@ function animate() {
     else p.glow.scale.setScalar(p.r * 4.2);
   });
 
+  updateDbz(t);
   if (tween) {
     tween.t = Math.min(1, tween.t + 0.018);
     const k = tween.t < .5 ? 4 * tween.t ** 3 : 1 - (-2 * tween.t + 2) ** 3 / 2;
