@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Mandala Team Lead SDR — Mandala Dex</title>
+<meta name="claude:search" content="Pixel-art monster-region map version of the SDR team lead mandala: a central league, eight gyms (pillars) and 64 creatures (means), each creature opening a Dex card. Navigate with arrow keys, click creatures, drag and zoom the map.">
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink: #262335; --paper: #f8f6ec; --line: #3b3753; --red: #d8333f; --gold: #f3c33b; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #2e6fc4; font-family: 'VT323', monospace; color: var(--ink); -webkit-font-smoothing: none; }
+  canvas#world { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; cursor: grab; touch-action: none; }
+  canvas#world.drag { cursor: grabbing; }
+  canvas#world.hand { cursor: pointer; }
+  .px { font-family: 'Press Start 2P', monospace; }
+  .box { background: var(--paper); border: 4px solid var(--line); border-radius: 8px; box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px #b9b4cf, 0 6px 0 rgba(0,0,0,.25); }
+
+  #top { position: fixed; top: 14px; left: 14px; padding: 12px 16px 10px; z-index: 10; max-width: 330px; }
+  #top h1 { font-family: 'Press Start 2P'; font-size: 15px; letter-spacing: 1px; color: var(--red); text-shadow: 2px 2px 0 #f3c9cc; }
+  #top p { font-size: 19px; line-height: 1; margin-top: 6px; }
+  #legend { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 8px; font-size: 17px; }
+  #legend i { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+
+  #clock { position: fixed; top: 14px; right: 14px; padding: 10px 14px; z-index: 10; text-align: right; font-size: 19px; line-height: 1.05; }
+  #clock b { font-family: 'Press Start 2P'; font-size: 13px; }
+  #clock a { color: #2b5fb8; }
+
+  #badges { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 10; display: flex; gap: 6px; padding: 8px 10px; }
+  .bdg { width: 30px; height: 30px; border: 3px solid var(--line); cursor: pointer; display: grid; place-items: center; font-family: 'Press Start 2P'; font-size: 9px; color: #fff; text-shadow: 1px 1px 0 rgba(0,0,0,.5);
+    clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); transition: transform .15s; filter: saturate(.55) brightness(.95); }
+  .bdg.lg { clip-path: none; border-radius: 50%; background: var(--gold); color: var(--ink); text-shadow: none; }
+  .bdg:hover { transform: scale(1.12); }
+  .bdg.on { filter: none; transform: scale(1.22); box-shadow: 0 0 0 3px #fff inset; }
+
+  #panel { position: fixed; top: 96px; right: 14px; width: 350px; max-height: calc(100% - 236px); overflow-y: auto; padding: 14px 16px; z-index: 10; transition: transform .35s, opacity .35s; }
+  #panel h2 { font-family: 'Press Start 2P'; font-size: 12px; line-height: 1.5; }
+  #panel .sub { font-size: 19px; color: #5d5878; margin-bottom: 8px; }
+  #panel .goal { background: #fff3c8; border: 3px solid #d9a92a; border-radius: 6px; padding: 6px 9px; font-size: 20px; line-height: 1.05; margin: 8px 0 10px; }
+  #panel .goal small { display: block; font-family: 'Press Start 2P'; font-size: 8px; color: #9b7412; margin-bottom: 4px; }
+  .hp { margin: 10px 0; }
+  .hp .lbl { display: flex; justify-content: space-between; font-size: 20px; line-height: 1; }
+  .hp .lbl b { font-family: 'Press Start 2P'; font-size: 10px; }
+  .hp .bar { position: relative; height: 12px; margin-top: 4px; border: 3px solid var(--line); border-radius: 8px; background: #4a4560; overflow: hidden; }
+  .hp .bar span { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 4px; transition: width 1.4s cubic-bezier(.2,.9,.3,1); }
+  .hp .bar i { position: absolute; top: -2px; bottom: -2px; width: 3px; background: #fff; }
+  .hp .note { font-size: 17px; color: #5d5878; line-height: 1; margin-top: 3px; }
+  .chips { list-style: none; margin-top: 8px; font-size: 19px; line-height: 1.15; }
+  .chips li::before { content: '▸ '; color: var(--red); }
+  .foot { font-size: 16px; color: #6f6a8a; margin-top: 10px; line-height: 1.05; }
+  .types { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+  .pill { font-family: 'Press Start 2P'; font-size: 8px; color: #fff; padding: 5px 8px 4px; border-radius: 10px; border: 2px solid rgba(0,0,0,.35); text-shadow: 1px 1px 0 rgba(0,0,0,.35); white-space: nowrap; }
+  .mons { list-style: none; margin-top: 6px; }
+  .mons li { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 6px; cursor: pointer; font-size: 20px; line-height: 1; }
+  .mons li:hover, .mons li.sel { background: #e7e3f6; }
+  .mons li canvas { width: 32px; height: 32px; image-rendering: pixelated; flex: none; }
+  .mons li .n { font-family: 'Press Start 2P'; font-size: 8px; color: #8a85a3; flex: none; width: 36px; }
+  .mons li .nm { flex: 1; }
+  .mons li .dot { width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
+  .mons li .fl { flex: none; font-size: 16px; }
+
+  #dialog { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(720px, calc(100% - 28px)); min-height: 86px; padding: 12px 64px 12px 64px; z-index: 12; font-size: 24px; line-height: 1.12; }
+  #dialog .more { position: absolute; right: 74px; bottom: 6px; font-size: 14px; animation: blink 1s steps(2) infinite; }
+  #dialog button { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border: 3px solid var(--line); border-radius: 8px; background: #fff; font-family: 'Press Start 2P'; font-size: 12px; cursor: pointer; color: var(--ink); }
+  #dialog button:hover { background: var(--gold); }
+  #prev { left: 12px; } #next { right: 12px; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #help { position: fixed; left: 14px; bottom: 18px; z-index: 9; font-size: 17px; line-height: 1.05; color: #fff; text-shadow: 2px 2px 0 rgba(0,0,0,.45); max-width: 220px; }
+
+  /* Fiche Dex */
+  #card { position: fixed; top: 96px; left: 14px; width: 360px; max-height: calc(100% - 210px); overflow-y: auto; z-index: 20; background: var(--red); border: 4px solid #6b1219; border-radius: 12px 12px 12px 34px; padding: 10px 12px 14px;
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.18), 0 8px 0 rgba(0,0,0,.25); transform: translateX(-30px); opacity: 0; pointer-events: none; transition: .3s; color: #fff; }
+  #card.open { transform: none; opacity: 1; pointer-events: auto; }
+  .dex-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .led { width: 26px; height: 26px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #bdf3ff, #2aa7e0 60%, #155a8a); border: 3px solid #fff; }
+  .led.s { width: 10px; height: 10px; border-width: 2px; border-color: #6b1219; background: #ff6b6b; } .led.y { background: #ffd84d; } .led.g { background: #6be37a; }
+  .dex-head b { font-family: 'Press Start 2P'; font-size: 10px; margin-left: 6px; flex: 1; }
+  #cClose { width: 28px; height: 28px; border: 3px solid #6b1219; border-radius: 6px; background: #fff; color: var(--ink); font-family: 'Press Start 2P'; font-size: 12px; cursor: pointer; }
+  .dex-screen { position: relative; background: #dfe8df; border: 4px solid #3c3f4a; border-radius: 6px; padding: 6px; display: flex; gap: 10px; align-items: flex-end; }
+  .dex-screen .stage { width: 120px; height: 104px; border-radius: 4px; display: grid; place-items: center; background: linear-gradient(#bfe6ff 0 55%, #8ccf6a 55%); flex: none; }
+  .dex-screen canvas { width: 96px; height: 96px; image-rendering: pixelated; animation: hop 1.1s steps(2) infinite; }
+  @keyframes hop { 50% { transform: translateY(-4px); } }
+  .dex-screen .meta { color: var(--ink); font-size: 18px; line-height: 1.05; padding-bottom: 2px; }
+  .dex-screen .meta b { display: block; font-family: 'Press Start 2P'; font-size: 11px; margin-bottom: 6px; }
+  #cName { font-family: 'Press Start 2P'; font-size: 13px; line-height: 1.45; margin: 10px 2px 6px; text-shadow: 2px 2px 0 #6b1219; }
+  #cStatus { display: none; background: #fff; color: var(--ink); border-radius: 6px; border: 3px solid #6b1219; padding: 6px 8px; margin: 6px 0; font-size: 19px; line-height: 1.05; }
+  #cStatus.on { display: block; }
+  #cStatus b { font-family: 'Press Start 2P'; font-size: 8px; display: block; margin-bottom: 4px; }
+  #cDone { display: none; margin-top: 6px; font-family: 'Press Start 2P'; font-size: 8px; padding: 6px 8px; border: 2px solid var(--ink); border-radius: 6px; background: var(--gold); cursor: pointer; }
+  #card dl { background: var(--paper); color: var(--ink); border-radius: 6px; border: 3px solid #6b1219; padding: 4px 10px 10px; margin-top: 8px; }
+  #card dt { font-family: 'Press Start 2P'; font-size: 8px; color: var(--red); margin-top: 9px; }
+  #card dd { font-size: 20px; line-height: 1.05; margin-top: 3px; }
+  #card dd.kpi { color: #8a5a00; background: #fff3c8; border-radius: 4px; padding: 2px 5px; }
+  .cnav { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+  .cnav button { font-family: 'Press Start 2P'; font-size: 9px; padding: 7px 9px; border: 3px solid #6b1219; border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
+  .cnav span { font-size: 17px; }
+
+  #intro { position: fixed; inset: 0; z-index: 50; background: #111; display: grid; place-items: center; text-align: center; color: #fff; transition: opacity .6s; }
+  #intro.gone { opacity: 0; pointer-events: none; }
+  #intro h1 { font-family: 'Press Start 2P'; font-size: clamp(22px, 5vw, 52px); color: var(--gold); text-shadow: 4px 4px 0 #2b5fb8, 8px 8px 0 #102a5c; letter-spacing: 2px; }
+  #intro p { font-size: 26px; margin-top: 18px; opacity: .8; }
+  #intro .press { font-family: 'Press Start 2P'; font-size: 12px; margin-top: 40px; animation: blink 1s steps(2) infinite; }
+
+  body.fond #top, body.fond #badges, body.fond #dialog, body.fond #help, body.fond #clock a { display: none; }
+  body.fond #card { pointer-events: none; }
+  body.fond canvas#world { cursor: none; }
+  @media (max-width: 860px) {
+    #top { max-width: calc(100% - 28px); padding: 8px 10px; } #top h1 { font-size: 12px; } #legend { display: none; }
+    #clock { display: none; }
+    #badges { top: 66px; gap: 3px; padding: 5px; } .bdg { width: 24px; height: 24px; font-size: 7px; }
+    #panel { top: auto; bottom: 150px; left: 14px; right: 14px; width: auto; max-height: 26vh; }
+    #card { left: 14px; right: 14px; width: auto; top: 112px; max-height: calc(100% - 270px); }
+    #help { display: none; }
+    #dialog { font-size: 19px; min-height: 70px; padding: 8px 54px; } #dialog button { width: 34px; height: 34px; } #prev { left: 8px; } #next { right: 8px; } #dialog .more { right: 60px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="world"></canvas>
+
+<div id="top" class="box">
+  <h1>MANDALA DEX</h1>
+  <p>Région SDR · 8 arènes · 64 créatures</p>
+  <div id="legend"></div>
+</div>
+<div id="badges" class="box"></div>
+<div id="clock" class="box"><b id="time">--:--</b><br><span id="asof"></span><br><a href="index.html">↔ version galaxie</a></div>
+<div id="panel" class="box"></div>
+<div id="dialog" class="box"><button id="prev" aria-label="Précédent">◀</button><span id="dtext"></span><span class="more">▼</span><button id="next" aria-label="Suivant">▶</button></div>
+<div id="help">← → arènes · ↑ ↓ créatures<br>clic : fiche Dex · Échap : fermer<br>glisser / molette : carte</div>
+
+<div id="card">
+  <div class="dex-head"><span class="led"></span><span class="led s"></span><span class="led s y"></span><span class="led s g"></span><b>DEX</b><button id="cClose" aria-label="Fermer">×</button></div>
+  <div class="dex-screen"><div class="stage"><canvas id="cSprite" width="18" height="18"></canvas></div><div class="meta"><b id="cNum">N° 001</b><span id="cArena"></span></div></div>
+  <h2 id="cName"></h2>
+  <div class="types"><span id="cType" class="pill"></span><span id="cShiny" class="pill" style="background:#e0559c">✨ PARETO</span></div>
+  <div id="cStatus"><b id="cStT"></b><span id="cStM"></span><br><button id="cDone">FAIT ✓</button></div>
+  <dl><dt>QUOI</dt><dd id="cQuoi"></dd><dt>COMMENT</dt><dd id="cComment"></dd><div id="cTimeRow"><dt>TIMEBOX</dt><dd id="cTime"></dd></div><dt>KPI</dt><dd id="cKpi" class="kpi"></dd><dt>SUIVI</dt><dd id="cSrc"></dd></dl>
+  <div class="cnav"><button id="cPrev">▲ PREC.</button><span id="cPos"></span><button id="cNext">SUIV. ▼</button></div>
+</div>
+
+<div id="intro"><div><h1>MANDALA DEX</h1><p>Team Lead SDR · 100 % des démos held</p><div class="press">APPUIE SUR UNE TOUCHE</div></div></div>
+
+<script type="module">
+/* =========================================================
+   CONTENU — identique à index.html (même live.json)
+   ========================================================= */
+// Chiffres réels (HubSpot) : live.json est mis à jour toutes les heures ; valeurs par défaut si indisponible
+let LIVE = { asOf: '', refLabel: 'Novembre', refHeld: 25, refTarget: 40, curLabel: 'Décembre', curHeld: 2, curToHold: 2, showPct: 78, showHeld: 116, showBooked: 148, week: 'S50', callsAvg: 239, minAvg: 233, callsBySdr: { Corentin: 306, Estelle: 214, Adrien: 196 }, prevWeek: 'S49', heldPrevWeek: 4, heldWeek: 3, refBySdr: { Adrien: 9, Estelle: 9, Corentin: 7 } };
+try { const r = await fetch('live.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) LIVE = { ...LIVE, ...(await r.json()) }; } catch (e) {}
+// Données privées (Slack, Modjo, noms de prospects) : fichier jamais versionné, servi seulement par l'artifact privé
+try { const r = await fetch('live-private.json?' + Date.now(), { cache: 'no-store' }); if (r.ok) LIVE = { ...LIVE, ...(await r.json()) }; } catch (e) {}
+LIVE = { demos: [], slack: {}, modjo: {}, coaching: {}, ...LIVE };
+const asOfTxt = LIVE.asOf ? new Date(LIVE.asOf).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '15/12';
+const refPct = Math.round(LIVE.refHeld / LIVE.refTarget * 100), curPct = Math.round(LIVE.curHeld / LIVE.refTarget * 100);
+const sdrs = o => Object.entries(o).map(([k, v]) => `${k} ${v}`).join(' · ');
+// Niveau d'automatisation : A = automatisé · S = semi-auto (l'IA prépare, tu valides) · M = manuel
+// Moyen = [nom, niveau, pareto(1/0), QUOI, COMMENT, TIMEBOX, KPI]
+const OBJECTIF = {
+  title: 'Mandala Team Lead SDR',
+  big: '100 % des démos held', sub: 'chaque mois · 8 piliers · 64 moyens',
+  stats: [[`${LIVE.curHeld} / ${LIVE.refTarget}`, `${LIVE.curLabel} held · ${curPct} % · ${LIVE.curToHold} à tenir`], [`${LIVE.refHeld} / ${LIVE.refTarget}`, `${LIVE.refLabel} clos · ${refPct} %`], [`${LIVE.showPct} → 85 %`, 'Show rate (depuis juin)']],
+  chips: ['Décideur joint 13 → 15 %', 'Connecté → booké 9,7 → 12 %', 'Atteinte 2026 93 % · T3 100 %', `Calls / SDR / sem. ${LIVE.callsAvg} (${LIVE.week}) → 250+`],
+  note: `HubSpot ${asOfTxt} (Adrien, Estelle, Corentin) · 6 automatisés (9 %) · 21 semi-auto (33 %) · 37 manuels (58 %)`,
+};
+const PILLARS = [
+  { name: 'Pilotage pipe', kpi: `${LIVE.curLabel.slice(0, 3)}. : ${LIVE.curHeld} / ${LIVE.refTarget} held · ${LIVE.refLabel.slice(0, 3)}. : ${LIVE.refHeld} / ${LIVE.refTarget}`, moyens: [
+    ['Suivi booked / held', 'A', 1, "Voir chaque jour où en est l'équipe par rapport à l'objectif.", 'Cockpit SDR branché sur HubSpot ; held = passage de Meeting Booked à Discovery.', '', `Cible : ≥ 10 held / sem. équipe · HubSpot : ${LIVE.prevWeek} ${LIVE.heldPrevWeek} · ${LIVE.week} ${LIVE.heldWeek}`],
+    ['Projection fin de mois', 'S', 0, 'Estimer le held final, démos jusqu\'au 7 incluses.', 'Démos bookées × taux de show-up par SDR ; tu ajustes selon le contexte.', '', 'Cible : écart forecast / réel ≤ 10 %'],
+    ['Alerte démos non confirmées', 'M', 1, 'Repérer les démos à risque de no-show.', 'Workflow HubSpot : alerte Slack si pas de confirmation 24 h avant la démo.', '', 'Cible : 100 % des démos confirmées à J-1'],
+    ['Taux de show-up', 'M', 0, 'Mesurer held ÷ booked pour chaque SDR.', 'Rapport HubSpot hebdo envoyé automatiquement le lundi matin.', '', `Réf. 80 % (177/222) → cible 85 % · 3 SDR depuis juin : ${LIVE.showPct} % (${LIVE.showHeld}/${LIVE.showBooked})`],
+    ['Radar lost et deals', 'S', 0, 'Savoir quels deals sont perdus ou vont sortir.', 'Skill Radar Pipe : résumé quotidien des notes Modjo et des lost.', '', 'Cible : 0 deal chaud perdu sans relance'],
+    ['Rappel J-1 prospect', 'M', 1, 'Réduire les no-shows côté prospect.', 'Séquence HubSpot : email de rappel la veille avec le lien de la démo.', '', 'Réf. no-show / report 32 % → cible ≤ 20 %'],
+    ['Réallocation des leads', 'M', 1, 'Redonner du volume au SDR en retard.', 'À mi-mois, tu compares les pipes et tu réattribues des comptes chauds.', '15 min le 15 du mois', 'Déclencheur : SDR < 50 % de son objectif au 15'],
+    ['Point pipe avec les AE', 'M', 1, 'Aligner la qualité des démos et les attentes des AE.', '20 min par semaine : held, no-shows, et feedback sur la qualification.', '20 min par semaine', 'Cible : ≥ 90 % des démos jugées qualifiées'],
+  ] },
+  { name: 'Coaching calls', kpi: 'Score grille ≥ 70 / 100', moyens: [
+    ['Sélection calls Modjo', 'S', 0, 'Isoler les calls utiles à écouter.', "Les SDR taguent Démo / Positif / Négatif ; l'agent les récupère seul.", '', 'Cible : 3 calls tagués / SDR / sem.'],
+    ['Notation avec la grille', 'S', 0, 'Évaluer chaque call de façon homogène.', 'Skill coaching : grille qualification, conduite d\'appel, diagnostic.', '', 'Cible : score grille ≥ 70 / 100'],
+    ['Classeur par SDR', 'S', 0, "Garder l'historique des notes de chaque SDR.", "L'agent met à jour un classeur par SDR après chaque analyse.", '', 'Cible : mis à jour 100 % des semaines'],
+    ['Synthèse des écarts', 'S', 0, 'Trouver les 2 ou 3 erreurs qui reviennent.', "L'IA résume la semaine ; tu choisis les priorités.", '', 'Cible : 2 à 3 priorités max / sem.'],
+    ['Prépa formation hebdo', 'S', 0, 'Préparer un atelier ciblé sur les écarts.', "L'IA propose extraits de calls et exercices ; tu valides, il se déroule.", '30 min', 'Cible : prête la veille, 2 extraits réels'],
+    ['Formation hebdo', 'M', 1, 'Corriger les écarts en équipe.', '45 min : un bon et un mauvais extrait, puis mise en pratique.', '45 min', 'Réf. calls > 3 min : 6 % → cible 10 %'],
+    ['Role play objections', 'M', 1, 'Ancrer les bonnes réponses aux objections.', 'En binômes, 3 objections tirées des vrais calls, rôles inversés.', '30 min par semaine', 'Cible : 3 objections / binôme / sem.'],
+    ['Double écoute live', 'M', 1, 'Corriger en situation réelle.', "Tu écoutes une session d'appels en direct et tu débriefes à chaud.", '45 min par SDR, en rotation', 'Cible : 1 session / SDR / sem.'],
+  ] },
+  { name: '1:1 et suivi', kpi: '100 % des SDR à ≥ 100 % de leur objectif', moyens: [
+    ['Reporting 1:1 Sheet', 'A', 0, "Avoir les chiffres de chaque SDR avant le 1:1.", 'Tâche programmée du lundi qui remplit la Manager View.', '', 'Cible : rempli chaque lundi avant 10 h'],
+    ['KPI individuels', 'A', 0, 'Suivre activité et résultats par SDR.', 'Calls, connexions, booked et held mis à jour depuis HubSpot.', '', `S49 : 257 calls · 243 min · ${LIVE.week} : ${LIVE.callsAvg} calls · ${LIVE.minAvg} min / SDR / sem.`],
+    ["Alerte baisse d'activité", 'S', 0, 'Détecter tôt un SDR qui décroche.', "Alerte si l'activité passe sous 70 % de sa moyenne sur 3 jours.", '', `Seuil : < 180 calls / sem. · ${LIVE.week} : ${sdrs(LIVE.callsBySdr)}`],
+    ['Prépa du 1:1', 'S', 0, 'Arriver au 1:1 avec des sujets concrets.', "L'IA résume pipe, calls et notes ; tu retiens 2 sujets.", '15 min par SDR', 'Cible : 15 min de prépa max'],
+    ["Plan d'action suivi", 'S', 0, 'Transformer le 1:1 en engagements.', "Actions notées dans la Sheet, l'IA rappelle les échéances.", '', 'Cible : ≥ 80 % des actions tenues'],
+    ['1:1 hebdo', 'M', 0, 'Coacher et écouter chaque SDR.', '30 min : chiffres, une compétence à travailler, blocages, moral.', '30 min, cadre à ne pas compresser', 'Cible : 1 / SDR / sem., 0 annulé'],
+    ['Objectifs mensuels', 'M', 0, 'Donner une cible claire à chaque SDR.', "Début de mois : un objectif held et un objectif de compétence.", '', `Réf. nov. : Adrien 12 · Estelle 10 · Corentin 4 · held réel ${LIVE.refLabel.slice(0, 3).toLowerCase()}. : ${Object.values(LIVE.refBySdr).join(' · ')}`],
+    ['Feedback rapide', 'M', 0, 'Renforcer les bons comportements.', "Message direct le jour même dès qu'un call ou une démo est réussi.", '', 'Cible : ≥ 2 feedbacks / SDR / sem.'],
+  ] },
+  { name: 'Prospection', kpi: 'Décideur joint 13 % → 15 %', moyens: [
+    ['Enrichissement Lusha', 'M', 0, 'Avoir des numéros et emails fiables.', 'Enrichissement automatique des nouveaux contacts HubSpot via Lusha.', '', 'Cible : ≥ 80 % des contacts avec mobile'],
+    ["Signaux d'intention", 'M', 1, 'Appeler les comptes au bon moment.', 'Signaux Lusha (recrutement, levée, visite du site) poussés aux SDR.', '', 'Cible : 20 comptes à signal / SDR / sem.'],
+    ['Qualification des viviers', 'S', 1, 'Ne garder que les comptes appelables.', 'Skill lead-qualifier ; tu valides la liste finale.', '30 min par session de 20 comptes', 'Cible : 20 comptes / session, 0 doublon'],
+    ['Account mapping', 'A', 0, 'Préparer les comptes stratégiques.', "Skill account-mapper : décideurs, historique, angles d'attaque.", '', 'Cible : 5 comptes clés / SDR / sem.'],
+    ['Plan de chasse', 'S', 1, 'Cibler les secteurs qui convertissent.', 'Sheet Plan de chasse 12 mois mise à jour avec les closed won.', '1 h par mois, créneau fixe', 'Cible : ≥ 60 % des calls sur les secteurs du mois'],
+    ['Nettoyage CRM', 'M', 0, 'Éviter doublons et comptes morts.', 'Audit IA des données HubSpot ; tu corriges ou fusionnes.', '30 min par semaine, créneau fixe', 'Cible : 0 deal chaud passé en Lost par erreur'],
+    ['Répartition des comptes', 'M', 0, 'Équilibrer le potentiel entre SDR.', "Chaque mois, répartition par secteur et taille d'entreprise.", '', 'Réf. ~190 deals reçus / sem. → 100 % travaillés'],
+    ['Call blitz', 'M', 0, "Créer un pic d'activité.", '1 h de calls en équipe sur une liste ciblée, classement en live.', '', 'Cible : ≥ 1 démo bookée / blitz'],
+  ] },
+  { name: 'Enablement', kpi: 'Connecté → booké 9,7 % → 12 %', moyens: [
+    ['Séquences emails', 'S', 0, 'Avoir des séquences prêtes par persona.', 'Le skill cold-email génère ; tu valides le ton et le positionnement.', '', 'Cible : ≥ 5 % de réponse'],
+    ['Emails personnalisés', 'S', 0, 'Relancer les comptes chauds.', "L'IA lit les derniers échanges et rédige ; le SDR relit et envoie.", '', 'Cible : ≥ 10 % de réponse'],
+    ['Battle cards', 'S', 0, 'Répondre face aux concurrents.', "L'IA compile web et calls ; tu valides les arguments.", '1 h par mois, créneau fixe', 'Couvre Lucca, PayFit, Eurécia, Octime, Kelio, mySilae'],
+    ["Banque d'objections", 'M', 1, 'Centraliser les meilleures réponses.', 'Extraites des calls Modjo positifs, classées par objection.', '', 'Cible : top 10 objections couvertes'],
+    ['Pitch « IA pour le business »', 'M', 0, 'Aligner le discours sur le nouveau positionnement.', 'Script court validé avec le marketing, répété en équipe.', '', 'Cible : 100 % des SDR certifiés'],
+    ['Frameworks cold email', 'M', 0, 'Donner une structure commune aux emails.', '3 modèles : objet court, contexte, valeur, CTA démo 15 min.', '', 'Réf. : PAS, ACCA, SCQ par persona'],
+    ['Nomenclature HubSpot', 'M', 0, 'Fiabiliser les données du CRM.', "Règles de nommage et champs obligatoires partagés à l'équipe.", '', 'Cible : 100 % des tâches au bon format'],
+    ['MAJ des assets', 'M', 0, 'Garder les supports à jour.', "Revue mensuelle : retirer l'obsolète, ajouter les nouveautés produit.", '1 h par mois, créneau fixe', 'Cible : revue 1 fois / mois'],
+  ] },
+  { name: 'Reporting', kpi: 'Forecast fiable à ± 10 %', moyens: [
+    ['Funnel de conversion', 'M', 0, 'Voir booked → held → closed won.', 'Rapport HubSpot automatique par SDR et par source.', '', 'Réf. call → booké 1,29 % · → held 1,03 %'],
+    ['Analyse globale FR', 'S', 0, 'Comprendre la performance du marché FR.', "Sheet Analyse globale FR alimentée par l'IA ; tu commentes.", '', 'Cible : à jour le 7 de chaque mois'],
+    ['Report hebdo manager', 'M', 0, 'Informer ton manager sans y passer 1 h.', "L'IA rédige depuis le Cockpit ; tu ajoutes le contexte.", '15 min', 'Cible : envoyé le lundi, < 15 min'],
+    ['Bilan mensuel', 'M', 0, 'Clore le mois au 7.', "L'IA compile résultats vs objectif ; tu écris les enseignements.", '45 min', 'Réf. 2026 : 93 % d\'atteinte · T3 100 %'],
+    ['Secteurs gagnants', 'M', 0, 'Savoir où concentrer la chasse.', 'Analyse des closed won par secteur sur HubSpot, chaque mois.', '', 'Cible : top 3 secteurs par win rate'],
+    ['Forecast fin de mois', 'S', 0, 'Annoncer un chiffre fiable.', 'Projection automatique ; tu ajustes selon les démos à risque.', '', `${LIVE.curLabel.slice(0, 3)}. : ${LIVE.curHeld} held + ${LIVE.curToHold} à tenir sur ${LIVE.refTarget} · ${LIVE.refLabel.slice(0, 3)}. clos : ${LIVE.refHeld} · cible écart ≤ 10 %`],
+    ['Remontée des besoins', 'M', 0, 'Faire remonter la réalité du terrain.', 'Objections et demandes produit partagées avec le marketing chaque mois.', '20 min par mois', 'Cible : 1 synthèse / mois au marketing'],
+    ['Présentation résultats', 'M', 0, "Rendre visible le travail de l'équipe.", '10 min en réunion : chiffres, victoires, prochaines priorités.', '10 min', 'Cible : 1 fois / mois en réunion'],
+  ] },
+  { name: 'Onboarding', kpi: 'SDR autonome en 4 semaines', moyens: [
+    ['Quiz produit', 'S', 0, 'Vérifier les connaissances produit.', 'Quiz Factorial Academy, corrigé et noté automatiquement.', '', 'Cible : ≥ 80 % de bonnes réponses'],
+    ['Simulations calls IA', 'S', 0, "S'entraîner sans brûler de leads.", 'Prospect simulé par IA, feedback automatique après chaque appel.', '', 'Cible : 10 simulations avant le 1er call'],
+    ['Parcours onboarding', 'S', 0, 'Rendre un SDR autonome en 4 semaines.', 'Parcours Academy semaine par semaine ; tu valides chaque étape.', '', 'Cible : autonome en semaine 4'],
+    ['Biblio meilleurs calls', 'M', 0, 'Montrer des exemples concrets.', 'Calls Modjo tagués Positif, classés par situation.', '', 'Cible : 1 call de référence / objection'],
+    ['Suivi des compétences', 'S', 0, 'Mesurer la montée en compétence.', "Notes de la grille d'évaluation suivies semaine après semaine.", '', 'Cible : +10 pts de score grille / mois'],
+    ['Shadowing', 'M', 0, 'Apprendre en écoutant les meilleurs.', "2 h par semaine à écouter les calls d'un SDR senior.", '2 h / semaine, le 1er mois', 'Cible : 2 h / sem. le 1er mois'],
+    ['Certification pitch', 'M', 0, "Valider qu'il est prêt à appeler.", 'Pitch et 3 objections jouées devant toi avant le premier call.', '', 'Cible : validée avant le 1er call'],
+    ['Parrainage', 'M', 0, 'Donner un référent au quotidien.', 'Un SDR senior répond à ses questions le premier mois.', '', 'Réf. ramp-up : 4 held le 1er mois'],
+  ] },
+  { name: 'Animation', kpi: '3 SDR actifs sur 3, 0 départ', moyens: [
+    ['Leaderboard Slack', 'A', 0, "Créer de l'émulation.", 'Classement booked / held posté chaque jour dans #team-reptincel.', '', 'Cible : posté chaque jour à 18 h'],
+    ['Message démo bookée', 'M', 0, 'Célébrer chaque victoire.', 'Workflow HubSpot → Slack à chaque deal en Meeting Booked.', '', 'Cible : 100 % des démos célébrées'],
+    ['Récap hebdo Slack', 'A', 0, "Clore la semaine en équipe.", "L'IA rédige le récap ; tu ajoutes un mot personnel.", '', 'Cible : chaque vendredi'],
+    ['Daily stand-up', 'M', 0, 'Lancer la journée avec un focus.', '10 min : objectif du jour, blocages, une bonne pratique.', '10 min', 'Cible : 10 min, 5 jours sur 5'],
+    ['Challenges', 'M', 0, "Booster l'activité sur une période.", 'Compète à la semaine ou au mois avec une récompense simple.', '', 'Cible : 1 challenge / mois'],
+    ['Rituel fin de mois', 'M', 0, "Réussir le sprint final jusqu'au 7.", 'Point quotidien sur le reste à faire et relance des démos.', '', 'Cible : sprint du 25 au 7'],
+    ['Écoute du moral', 'M', 0, 'Prévenir la démotivation.', 'Question ouverte en 1:1 et attention aux signaux faibles.', '', 'Cible : question moral à chaque 1:1'],
+    ['Rétro mensuelle', 'M', 0, "Améliorer le fonctionnement de l'équipe.", "Ce qui a marché, ce qui bloque, une action à tester.", '30 min', 'Cible : 1 action testée / mois'],
+  ] },
+];
+const DECK = { title: 'MANDALA SDR', slides: [{ type: 'obj', tag: 'OBJECTIF' }, ...PILLARS.map((p, i) => ({ type: 'pillar', tag: `PILIER ${i + 1}`, title: p.name, idx: i }))] };
+const LV = { A: { c: '#3dffb0', n: 'AUTOMATISÉ' }, S: { c: '#ffc04d', n: 'SEMI-AUTO' }, M: { c: '#b8c7da', n: 'MANUEL' } };
+/* ========================================================= */
+
+// ---------- Notifications : chiffre hors cible ou action à faire -> signal sur la planète ----------
+// type 'alert' = un chiffre est hors cible (rouge) ; 'action' = une action est à faire à cette date (orange)
+const NOW = new Date(), DOW = NOW.getDay(), DOM = NOW.getDate(), HR = NOW.getHours();
+const p2 = n => String(n).padStart(2, '0');
+const dayKey = `${NOW.getFullYear()}-${p2(NOW.getMonth() + 1)}-${p2(DOM)}`, monthKey = dayKey.slice(0, 7);
+const weekKey = (() => { const m = new Date(NOW); m.setDate(DOM - ((DOW + 6) % 7)); return `${m.getFullYear()}-${p2(m.getMonth() + 1)}-${p2(m.getDate())}`; })();
+const cycStart = DOM >= 8 ? new Date(NOW.getFullYear(), NOW.getMonth(), 8) : new Date(NOW.getFullYear(), NOW.getMonth() - 1, 8);
+const cycEnd = new Date(cycStart.getFullYear(), cycStart.getMonth() + 1, 8);
+const elapsed = Math.max(0.05, (NOW - cycStart) / (cycEnd - cycStart));
+const nDemos = (LIVE.demosJ1 || 0), nToday = (LIVE.demosToday || 0);
+const lowSdr = Object.entries(LIVE.callsBySdr || {}).filter(([, v]) => v < 180);
+const projected = LIVE.curHeld + LIVE.curToHold, expected = LIVE.refTarget * elapsed;
+// [nom du moyen, condition, type, message, période d'acquittement (action seulement)]
+const RULES = [
+  ['Suivi booked / held', LIVE.heldWeek < 10, 'alert', `${LIVE.week} : ${LIVE.heldWeek} held · cible ≥ 10 / sem.`],
+  ['Taux de show-up', LIVE.showPct < 85, 'alert', `Show rate ${LIVE.showPct} % · cible 85 %`],
+  ['Projection fin de mois', projected < expected * 0.8, 'alert', `Projection ${projected} / ${LIVE.refTarget} (${LIVE.curHeld} held + ${LIVE.curToHold} à tenir) · attendu ≈ ${Math.round(expected)} à ce stade`],
+  ["Alerte baisse d'activité", lowSdr.length > 0, 'alert', `Sous 180 calls / sem. : ${lowSdr.map(([k, v]) => `${k} ${v}`).join(' · ')}`],
+  ['Rappel J-1 prospect', nDemos > 0 && LIVE.slack.alertJ1At !== dayKey, 'action', `${nDemos} démo(s) demain : envoyer l'email de rappel aujourd'hui`, dayKey],
+  ['Alerte démos non confirmées', nDemos + nToday > 0 && LIVE.slack.alertJ1At !== dayKey, 'action', `${nToday} démo(s) aujourd'hui, ${nDemos} demain : confirmer chaque démo avant J-1`, dayKey],
+  ['Réallocation des leads', DOM >= 13 && DOM <= 16, 'action', "Point mi-mois (15 min) : comparer les pipes, réattribuer si un SDR est < 50 % de son objectif", monthKey],
+  ['Reporting 1:1 Sheet', DOW === 1, 'action', 'Lundi : la Manager View doit être remplie avant 10 h', weekKey],
+  ['Report hebdo manager', DOW === 1, 'action', 'Lundi : envoyer le report hebdo au manager (< 15 min)', weekKey],
+  ['Récap hebdo Slack', DOW === 5 && LIVE.slack.recapAt !== dayKey, 'action', 'Vendredi : clore la semaine avec le récap Slack', weekKey],
+  ['Leaderboard Slack', DOW >= 1 && DOW <= 5 && HR >= 17 && LIVE.slack.morningAt !== dayKey, 'action', 'Poster le classement booked / held avant 18 h', dayKey],
+  ['Bilan mensuel', DOM <= 7, 'action', `Clore le mois avant le 7 (il reste ${8 - DOM} j)`, monthKey],
+  ['Analyse globale FR', DOM <= 7, 'action', `Mettre la Sheet à jour avant le 7 (il reste ${8 - DOM} j)`, monthKey],
+  ['Objectifs mensuels', DOM <= 3, 'action', 'Début de mois : donner un objectif held + un objectif de compétence à chaque SDR', monthKey],
+  ['Rituel fin de mois', DOM >= 25 || DOM <= 7, 'action', 'Sprint final du 25 au 7 : point quotidien sur le reste à faire', dayKey],
+];
+const IDX = {}; PILLARS.forEach((P, pi) => P.moyens.forEach((m, mi) => IDX[m[0]] = [pi, mi]));
+const ackGet = k => { try { return localStorage.getItem('ack:' + k) === '1'; } catch (e) { return false; } };
+const ackSet = k => { try { localStorage.setItem('ack:' + k, '1'); } catch (e) {} };
+function computeAlerts() {
+  const out = {};
+  RULES.forEach(([name, on, type, msg, period]) => {
+    const ix = IDX[name]; if (!on || !ix) return;
+    const key = ix.join('-') + ':' + (period || '');
+    if (type === 'action' && ackGet(key)) return;
+    out[ix.join('-')] = { type, msg, key: type === 'action' ? key : null };
+  });
+  return out;
+}
+let ALERTS = computeAlerts();
+// Suivi de chaque moyen : chiffre HubSpot en direct, rappel calendrier, ou aucune donnée
+const SRC_HS = new Set(['Suivi booked / held', 'Projection fin de mois', 'Taux de show-up', 'Alerte démos non confirmées', 'Rappel J-1 prospect', 'KPI individuels', "Alerte baisse d'activité", 'Objectifs mensuels', 'Forecast fin de mois']);
+const SRC_MODJO = new Set(['Sélection calls Modjo']);
+const SRC_SLACK = new Set(['Notation avec la grille', 'Classeur par SDR', "Banque d'objections", 'Biblio meilleurs calls', 'Formation hebdo', 'Role play objections', 'Double écoute live', "Plan d'action suivi", 'Récap hebdo Slack', 'Leaderboard Slack']);
+const SRC_CAL = new Set(RULES.map(r => r[0]));
+const srcOf = name => SRC_HS.has(name) ? ['HUBSPOT EN DIRECT', '#3dffb0'] : SRC_MODJO.has(name) ? ['MODJO EN DIRECT (CALLS TAGUÉS)', '#3dffb0'] : SRC_SLACK.has(name) ? ['SLACK / MODJO (DERNIÈRE ANALYSE)', '#3dffb0'] : SRC_CAL.has(name) ? ['RAPPEL CALENDRIER (FAIT / PAS FAIT NON SUIVI)', '#ffc04d'] : ['AUCUNE DONNÉE — À SUIVRE À LA MAIN', '#b8c7da'];
+
+/* =========================================================
+   THÈME : région, arènes, créatures
+   ========================================================= */
+const TYPE = { A: { n: 'AUTO', c: '#2fb36e' }, S: { n: 'SEMI-AUTO', c: '#ee8a1f' }, M: { n: 'MANUEL', c: '#8d96a6' } };
+const BIOME = [
+  { n: 'Désert',   a: '#ecd28c', b: '#e2c47c', roof: '#e07b39', deco: 'cactus' },
+  { n: 'Lac',      a: '#86cc68', b: '#7ac05d', roof: '#3d8fe0', deco: 'reed' },
+  { n: 'Forêt',    a: '#56a34a', b: '#4c9741', roof: '#2f8f4a', deco: 'tree2' },
+  { n: 'Montagne', a: '#b9a98d', b: '#ad9d81', roof: '#8d6e52', deco: 'rock' },
+  { n: 'Prairie',  a: '#97d777', b: '#8bcb6b', roof: '#e05a9c', deco: 'flower' },
+  { n: 'Cité',     a: '#c3c6cd', b: '#b6bac2', roof: '#5f6f92', deco: 'house' },
+  { n: 'Toundra',  a: '#f1f6fc', b: '#e3ebf6', roof: '#45a7d9', deco: 'pine' },
+  { n: 'Volcan',   a: '#7a5049', b: '#6c463f', roof: '#d94336', deco: 'stone' },
+];
+const W = 1024, C = 512, R = 330, RING = R - 46, PLAZA = 80;
+const NPIL = PILLARS.length, NS = NPIL + 1;
+const ang = i => -Math.PI / 2 + i * 2 * Math.PI / NPIL;
+const ARENA = PILLARS.map((_, i) => ({ x: C + Math.cos(ang(i)) * R, y: C + Math.sin(ang(i)) * R }));
+const MON = [];
+PILLARS.forEach((P, pi) => P.moyens.forEach((m, mi) => {
+  const a = ang(pi) + (mi + .5) * 2 * Math.PI / 8;
+  MON.push({ pi, mi, m, x: Math.round(ARENA[pi].x + Math.cos(a) * 74), y: Math.round(ARENA[pi].y + Math.sin(a) * 74), ph: Math.random() * 9 });
+}));
+const monAt = (pi, mi) => MON[pi * 8 + mi];
+
+const params = new URLSearchParams(location.search);
+const FOND = params.get('mode') === 'fond';
+if (FOND) document.body.classList.add('fond');
+
+// ---------- Aléatoire / bruit déterministes ----------
+const rng = seed => { let s = (seed >>> 0) || 1; return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296; };
+const hash = (x, y) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+const sm = t => t * t * (3 - 2 * t);
+function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi);
+  const a = hash(xi, yi), b = hash(xi + 1, yi), c = hash(xi, yi + 1), d = hash(xi + 1, yi + 1);
+  return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy; }
+const fbm = (x, y) => vnoise(x, y) * .6 + vnoise(x * 2.1, y * 2.1) * .3 + vnoise(x * 4.3, y * 4.3) * .1;
+const segDist = (px, py, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy))); return Math.hypot(px - ax - t * dx, py - ay - t * dy); };
+
+// ---------- Créatures (sprites originaux générés) ----------
+const PIL_HUE = [32, 205, 135, 25, 325, 230, 190, 8];
+function makeMon(pi, mi) {
+  const r = rng((pi + 1) * 7919 + (mi + 1) * 104729 + 17);
+  for (let k = 0; k < 5; k++) r();
+  const S = 16, m = new Uint8Array(S * S);
+  const set = (x, y) => { if (x >= 0 && x < 8 && y >= 0 && y < S) { m[y * S + x] = 1; m[y * S + (S - 1 - x)] = 1; } };
+  const by = 10 + r() * 1.2, bh = Math.min(3 + r() * 2.6, 14.6 - by), bw = 3.6 + r() * 2.8;
+  const head = r() < .6, hr = 2.4 + r() * 1.5, hy = by - bh - hr * .55 + 1.5;
+  for (let y = 0; y < S; y++) for (let x = 0; x < 8; x++) {
+    const cx = x + .5 - 8, cy = y + .5;
+    if ((cx / bw) ** 2 + ((cy - by) / bh) ** 2 <= 1) set(x, y);
+    if (head && (cx / hr) ** 2 + ((cy - hy) / hr) ** 2 <= 1) set(x, y);
+  }
+  let top = 0; while (top < S && !m.slice(top * S, top * S + S).some(v => v)) top++;
+  let bot = S - 1; while (bot > 0 && !m.slice(bot * S, bot * S + S).some(v => v)) bot--;
+  const ear = Math.floor(r() * 4), ex = 4 + Math.floor(r() * 3);
+  if (ear === 1) { set(ex, top - 1); set(ex, top - 2); set(ex + 1, top - 1); }
+  if (ear === 2) { set(ex - 1, top - 1); set(ex - 2, top - 2); set(ex - 2, top - 3); }
+  if (ear === 3) { set(7, top - 1); set(7, top - 2); set(6, top - 1); }
+  if (r() < .75 && bot < 15) { const lx = 4 + Math.floor(r() * 2); set(lx, bot + 1); set(lx + 1, bot + 1); }
+  if (r() < .45) { const wy = Math.round(by - 1), wx = Math.max(0, Math.round(8 - bw) - 1); set(wx, wy); set(wx, wy + 1); set(wx - 1, wy - 1); }
+  const hue = (PIL_HUE[pi] + (r() * 70 - 35) + 360) % 360, sat = 50 + r() * 30;
+  const col = (l, s = sat, h = hue) => `hsl(${h},${s}%,${l}%)`;
+  const body = col(58), dark = col(42), light = col(74), belly = col(86, 40), acc = col(55, 70, (hue + 150 + r() * 60) % 360);
+  const stripes = r() < .4, spots = !stripes && r() < .4;
+  const c = document.createElement('canvas'); c.width = c.height = 18; const g = c.getContext('2d');
+  const on = (x, y) => x >= 0 && x < S && y >= 0 && y < S && m[y * S + x];
+  for (let y = -1; y <= S; y++) for (let x = -1; x <= S; x++) {
+    if (on(x, y)) {
+      let f = y > by + bh * .3 ? dark : body;
+      if (!on(x, y - 1) || !on(x - 1, y)) f = light;
+      if (Math.abs(x + .5 - 8) < bw * .45 && y > by - 1 && y < by + bh * .75) f = belly;
+      if (stripes && y < by && y % 3 === 0 && on(x, y - 1)) f = acc;
+      if (spots && hash(Math.min(x, 15 - x) + pi * 31, y + mi * 17) > .82 && on(x, y - 1)) f = acc;
+      g.fillStyle = f; g.fillRect(x + 1, y + 1, 1, 1);
+    } else if (on(x + 1, y) || on(x - 1, y) || on(x, y + 1) || on(x, y - 1)) { g.fillStyle = '#25202f'; g.fillRect(x + 1, y + 1, 1, 1); }
+  }
+  const eyY = Math.round(head ? hy : by - bh * .35), eyX = Math.round(8 - (head ? Math.max(1.6, hr * .55) : Math.max(1.8, bw * .42)));
+  [eyX, 15 - eyX].forEach(x => { g.fillStyle = '#fff'; g.fillRect(x + 1, eyY, 1, 1); g.fillStyle = '#1b1726'; g.fillRect(x + 1, eyY + 1, 1, 2); });
+  if (r() < .6) { g.fillStyle = '#7a2638'; g.fillRect(8, eyY + 3, 2, 1); }
+  if (r() < .5) { g.fillStyle = 'rgba(255,120,140,.8)'; g.fillRect(eyX, eyY + 2, 1, 1); g.fillRect(17 - eyX, eyY + 2, 1, 1); }
+  return c;
+}
+MON.forEach(o => o.spr = makeMon(o.pi, o.mi));
+
+// ---------- Terrain ----------
+const terr = document.createElement('canvas'); terr.width = terr.height = W;
+const tg = terr.getContext('2d');
+const WATER = [], LAVA = [];
+const CELL = 4, NC = W / CELL;
+const onRoad = (x, y) => {
+  for (let i = 0; i < NPIL; i++) if (segDist(x, y, C + Math.cos(ang(i)) * PLAZA * .7, C + Math.sin(ang(i)) * PLAZA * .7, ARENA[i].x, ARENA[i].y) < 8) return true;
+  return Math.abs(Math.hypot(x - C, y - C) - RING) < 6.5;
+};
+function cellKind(x, y) {
+  const d0 = Math.hypot(x - C, y - C), n = fbm(x / 70, y / 70);
+  const edge = 470 + (n - .5) * 60;
+  if (d0 > edge + 14) return ['deep'];
+  if (d0 > edge + 4) return ['shallow'];
+  if (d0 > edge - 6) return ['beach'];
+  if (d0 < PLAZA) return ['plaza'];
+  let bi = -1, bd = 1e9;
+  ARENA.forEach((A, i) => { const d = Math.hypot(x - A.x, y - A.y); if (d < bd) { bd = d; bi = i; } });
+  const road = onRoad(x, y);
+  const inB = bd < 128 + (fbm(x / 40 + 9, y / 40) - .5) * 50;
+  if (inB && bi === 1 && bd > 40 && bd < 112) {
+    if (MON.some(o => o.pi === 1 && Math.hypot(x - o.x, y - o.y) < 11)) return ['islet', bi];
+    return road ? ['bridge', bi] : [bd > 104 ? 'lshallow' : 'lake', bi];
+  }
+  if (road) return ['road', inB ? bi : -1];
+  if (inB && bi === 7 && bd > 46 && fbm(x / 26, y / 26) > .62) return ['lava', bi];
+  return ['ground', inB ? bi : -1, n];
+}
+for (let cy = 0; cy < NC; cy++) for (let cx = 0; cx < NC; cx++) {
+  const x = cx * CELL + 2, y = cy * CELL + 2, [k, bi, n] = cellKind(x, y), h = hash(cx, cy);
+  let c;
+  if (k === 'deep') c = h > .5 ? '#2e6fc4' : '#2c69bb';
+  else if (k === 'shallow' || k === 'lshallow') c = h > .5 ? '#56a2ea' : '#4f9ae3';
+  else if (k === 'lake') c = h > .5 ? '#3d86d8' : '#3a80d0';
+  else if (k === 'beach') c = h > .5 ? '#f1e2ab' : '#ead9a0';
+  else if (k === 'plaza') c = ((cx + cy) & 1) ? '#ddd6c6' : '#d2cbbb';
+  else if (k === 'road') c = bi === 5 ? (((cx >> 1) + (cy >> 1)) & 1 ? '#9aa0ab' : '#a3a9b3') : bi === 6 ? '#d6e2ee' : bi === 7 ? '#4f3a37' : (h > .5 ? '#dcc28b' : '#d5ba82');
+  else if (k === 'bridge') c = (cx + cy) % 3 === 0 ? '#6d4426' : '#8a5a32';
+  else if (k === 'islet') c = h > .5 ? '#7fc35f' : '#72b654';
+  else if (k === 'lava') c = h > .4 ? '#ff7a24' : '#ffae3d';
+  else if (bi >= 0) c = h > .5 ? BIOME[bi].a : BIOME[bi].b;
+  else c = n > .55 ? (h > .5 ? '#79c35c' : '#70b954') : (h > .5 ? '#86cc68' : '#7cc45f');
+  if (bi === 5 && k === 'ground') c = ((cx + cy) & 1) ? '#c5c8cf' : '#bbbec6';
+  tg.fillStyle = c; tg.fillRect(cx * CELL, cy * CELL, CELL, CELL);
+  if (k === 'lake' || k === 'deep' || k === 'shallow') { if (h < .05) WATER.push([cx * CELL, cy * CELL]); }
+  if (k === 'lava' && h < .2) LAVA.push([cx * CELL, cy * CELL]);
+  if (k === 'ground' && h > .93) { tg.fillStyle = 'rgba(0,0,0,.08)'; tg.fillRect(cx * CELL + 1, cy * CELL + 1, 1, 2); tg.fillRect(cx * CELL + 2, cy * CELL, 1, 2); }
+  if (k === 'beach' && h > .9) { tg.fillStyle = '#fff6d6'; tg.fillRect(cx * CELL + 1, cy * CELL + 1, 1, 1); }
+}
+// Bordures de route
+for (let cy = 1; cy < NC - 1; cy++) for (let cx = 1; cx < NC - 1; cx++) {
+  const x = cx * CELL + 2, y = cy * CELL + 2;
+  if (!onRoad(x, y) || Math.hypot(x - C, y - C) < PLAZA) continue;
+  [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => {
+    const nx = x + dx * CELL, ny = y + dy * CELL;
+    if (!onRoad(nx, ny) && cellKind(nx, ny)[0] === 'ground') { tg.fillStyle = 'rgba(70,50,20,.22)'; tg.fillRect(cx * CELL + (dx > 0 ? 3 : 0), cy * CELL + (dy > 0 ? 3 : 0), dx ? 1 : 4, dy ? 1 : 4); }
+  });
+}
+// Pixel helpers
+const P = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), w, h); };
+const disc = (g, cx, cy, r, c) => { g.fillStyle = c; for (let y = -r; y <= r; y++) { const w = Math.floor(Math.sqrt(r * r - y * y + r * .8)); g.fillRect(Math.round(cx - w), Math.round(cy + y), w * 2 + 1, 1); } };
+const DECO = {
+  tree(g, x, y, d = '#2d7a3a', m = '#3f9a48', l = '#68c063') { P(g, x - 2, y - 6, 4, 6, '#6b4428'); disc(g, x, y - 12, 7, '#1f4a2a'); disc(g, x, y - 12, 6, d); disc(g, x - 1, y - 13, 4, m); P(g, x - 3, y - 16, 2, 2, l); },
+  tree2(g, x, y) { DECO.tree(g, x, y, '#1f5c2e', '#2c7a3b', '#4f9f4f'); },
+  cactus(g, x, y) { P(g, x - 2, y - 14, 5, 14, '#2a6b37'); P(g, x - 1, y - 14, 3, 13, '#3f9149'); P(g, x - 6, y - 10, 3, 6, '#3f9149'); P(g, x - 6, y - 5, 5, 2, '#3f9149'); P(g, x + 4, y - 12, 3, 5, '#3f9149'); P(g, x + 2, y - 8, 4, 2, '#3f9149'); P(g, x, y - 13, 1, 1, '#a8e07a'); },
+  reed(g, x, y) { DECO.tree(g, x, y); },
+  rock(g, x, y) { disc(g, x, y - 5, 6, '#5e5548'); disc(g, x, y - 5, 5, '#8b8172'); disc(g, x - 2, y - 7, 2, '#b3aa9a'); },
+  stone(g, x, y) { disc(g, x, y - 5, 6, '#2b1f1d'); disc(g, x, y - 5, 5, '#4a3532'); P(g, x - 3, y - 8, 2, 2, '#6d5550'); P(g, x + 1, y - 2, 3, 1, '#ff7a24'); },
+  flower(g, x, y) { const cs = ['#ff7eb6', '#fff17a', '#ffffff', '#c58bff']; for (let k = 0; k < 4; k++) { const fx = x + (k % 2) * 6 - 3, fy = y - Math.floor(k / 2) * 5; P(g, fx, fy - 1, 1, 3, '#2f7a3a'); P(g, fx - 1, fy - 3, 3, 3, cs[(k + Math.floor(x)) % 4]); P(g, fx, fy - 2, 1, 1, '#ffcc33'); } },
+  house(g, x, y) { P(g, x - 8, y - 12, 16, 12, '#e9e1d2'); P(g, x - 10, y - 18, 20, 7, '#5f6f92'); P(g, x - 9, y - 19, 18, 2, '#7d8db0'); P(g, x - 2, y - 7, 4, 7, '#6b4428'); P(g, x - 7, y - 9, 3, 3, '#9fd3ff'); P(g, x + 4, y - 9, 3, 3, '#9fd3ff'); },
+  pine(g, x, y) { P(g, x - 1, y - 4, 3, 4, '#6b4428'); for (let k = 0; k < 3; k++) { const yy = y - 5 - k * 5, w = 7 - k * 2; for (let j = 0; j < 6; j++) P(g, x - Math.round(w * (j + 1) / 6), yy - j, Math.round(w * (j + 1) / 6) * 2 + 1, 1, j < 2 ? '#f4f9ff' : '#2f6b55'); } P(g, x, y - 21, 1, 2, '#f4f9ff'); },
+};
+const decoPts = [];
+const rr0 = rng(4242);
+for (let k = 0; k < 2600; k++) {
+  const x = Math.round(rr0() * W), y = Math.round(rr0() * W), d0 = Math.hypot(x - C, y - C);
+  if (d0 < PLAZA + 26 || d0 > 445) continue;
+  const [kind, bi] = cellKind(x, y); if (kind !== 'ground') continue;
+  let near = false;
+  for (let i = 0; i < NPIL && !near; i++) if (segDist(x, y, C, C, ARENA[i].x, ARENA[i].y) < 20 || Math.hypot(x - ARENA[i].x, y - ARENA[i].y) < 44) near = true;
+  if (near || Math.abs(d0 - RING) < 18 || MON.some(o => Math.hypot(x - o.x, y - o.y) < 22)) continue;
+  const dens = bi < 0 ? .22 : { tree2: 1, cactus: .25, rock: .4, flower: .7, house: .3, pine: .6, stone: .35, reed: .3 }[BIOME[bi].deco];
+  if (rr0() > dens) continue;
+  if (decoPts.some(p => Math.abs(p.x - x) < 11 && Math.abs(p.y - y) < 9)) continue;
+  decoPts.push({ x, y, t: bi < 0 ? 'tree' : BIOME[bi].deco });
+}
+decoPts.sort((a, b) => a.y - b.y).forEach(p => DECO[p.t](tg, p.x, p.y));
+// Hautes herbes / îlots sous les créatures
+MON.forEach(o => {
+  if (o.pi === 1) return;
+  const g2 = o.pi === 6 ? ['#c9dbee', '#e9f1fb'] : o.pi === 7 ? ['#3a2a28', '#5a413c'] : o.pi === 5 ? ['#8e949f', '#a5abb5'] : o.pi === 0 ? ['#c9a660', '#dcc07c'] : ['#2f7d3c', '#46a04f'];
+  for (let k = 0; k < 9; k++) { const gx = o.x - 12 + (k % 3) * 8, gy = o.y - 2 + Math.floor(k / 3) * 4; P(tg, gx, gy, 6, 4, g2[0]); P(tg, gx + 1, gy - 2, 1, 3, g2[1]); P(tg, gx + 3, gy - 3, 1, 3, g2[1]); P(tg, gx + 5, gy - 2, 1, 2, g2[1]); }
+});
+// Arènes
+function drawArena(g, i) {
+  const { x, y } = ARENA[i], B = BIOME[i], x0 = Math.round(x - 26), y0 = Math.round(y - 22);
+  P(g, x0 - 2, y0 + 40, 56, 5, 'rgba(0,0,0,.18)');
+  P(g, x0, y0 + 14, 52, 28, '#3b3753'); P(g, x0 + 2, y0 + 16, 48, 25, '#f2eee2'); P(g, x0 + 2, y0 + 34, 48, 7, '#d8d1c0');
+  P(g, x0 - 3, y0 + 2, 58, 15, '#3b3753'); P(g, x0 - 1, y0 + 4, 54, 11, B.roof);
+  for (let k = 0; k < 6; k++) P(g, x0 + 1 + k * 9, y0 + 4, 4, 11, 'rgba(255,255,255,.18)');
+  P(g, x0 + 4, y0, 44, 4, '#3b3753'); P(g, x0 + 6, y0 + 1, 40, 3, B.roof);
+  P(g, x0 + 20, y0 + 27, 12, 14, '#3b3753'); P(g, x0 + 22, y0 + 29, 8, 12, '#6b4428');
+  P(g, x0 + 6, y0 + 21, 8, 7, '#3b3753'); P(g, x0 + 7, y0 + 22, 6, 5, '#9fd3ff'); P(g, x0 + 38, y0 + 21, 8, 7, '#3b3753'); P(g, x0 + 39, y0 + 22, 6, 5, '#9fd3ff');
+  disc(g, x0 + 26, y0 + 20, 5, '#3b3753'); disc(g, x0 + 26, y0 + 20, 4, '#f3c33b');
+  g.fillStyle = '#3b3753'; g.font = 'bold 7px monospace'; g.textAlign = 'center'; g.fillText(String(i + 1), x0 + 26, y0 + 23);
+}
+function drawLeague(g) {
+  const x0 = C - 44, y0 = C - 40;
+  P(g, x0 - 4, y0 + 66, 96, 6, 'rgba(0,0,0,.18)');
+  P(g, x0, y0 + 22, 88, 46, '#3b3753'); P(g, x0 + 2, y0 + 24, 84, 43, '#f6f1e2');
+  for (let k = 0; k < 6; k++) { P(g, x0 + 6 + k * 14, y0 + 30, 6, 34, '#d8d1c0'); P(g, x0 + 7 + k * 14, y0 + 30, 2, 34, '#fff'); }
+  P(g, x0 - 6, y0 + 12, 100, 13, '#3b3753'); P(g, x0 - 4, y0 + 14, 96, 9, '#f3c33b'); P(g, x0 - 4, y0 + 14, 96, 2, '#ffe28a');
+  for (let k = 0; k < 10; k++) P(g, x0 + 2 + k * 9, y0 + 7 - Math.abs(4.5 - k), 6, 6 + Math.abs(4.5 - k), '#3b3753');
+  P(g, x0 + 10, y0 + 4, 68, 9, '#d8333f'); P(g, x0 + 22, y0 - 2, 44, 7, '#3b3753'); P(g, x0 + 24, y0, 40, 5, '#d8333f');
+  P(g, x0 + 36, y0 + 44, 16, 23, '#3b3753'); P(g, x0 + 38, y0 + 46, 12, 21, '#6b4428');
+  P(g, x0 + 43, y0 - 18, 2, 18, '#3b3753'); P(g, x0 + 45, y0 - 18, 12, 7, '#f3c33b');
+  disc(g, C, y0 + 34, 6, '#3b3753'); disc(g, C, y0 + 34, 5, '#f3c33b'); P(g, C - 1, y0 + 31, 2, 6, '#3b3753');
+}
+ARENA.forEach((_, i) => drawArena(tg, i));
+drawLeague(tg);
+
+// ---------- Dresseur ----------
+const TR = {
+  down: ['....CCCC....', '...CCCCCC...', '..CCCCCCCC..', '..VVVVVVVV..', '..HSSSSSSH..', '..HSESSESH..', '...SSSSSS...', '..JJJJJJJJ..', '.SJJWJJWJJS.', '.SJJWJJWJJS.', '..JJJJJJJJ..', '...PPPPPP...', '...PP..PP...', '...PP..PP...', '..BBB..BBB..'],
+  up:   ['....CCCC....', '...CCCCCC...', '..CCCCCCCC..', '..CCCCCCCC..', '..HHHHHHHH..', '..HHHHHHHH..', '...HHHHHH...', '..GGGGGGGG..', '.SGGGGGGGGS.', '.SGGGGGGGGS.', '..GGGGGGGG..', '...PPPPPP...', '...PP..PP...', '...PP..PP...', '..BBB..BBB..'],
+};
+const TRC = { C: '#2f6fdf', V: '#1d3f86', H: '#3b2a24', S: '#f6c79a', E: '#1b1726', J: '#e9543c', W: '#ffffff', G: '#c2402e', P: '#36406b', B: '#262335' };
+function trainerSprite(dir, step) {
+  const c = document.createElement('canvas'); c.width = 14; c.height = 17; const g = c.getContext('2d');
+  TR[dir].forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch === '.') return;
+    let yy = y; if (y >= 11 && step) { if ((step === 1 && x < 6) || (step === 2 && x >= 6)) yy = y - 1; }
+    g.fillStyle = TRC[ch]; g.fillRect(x + 1, yy + 1, 1, 1);
+  }));
+  const d = g.getImageData(0, 0, 14, 17), o = g.createImageData(14, 17);
+  for (let y = 0; y < 17; y++) for (let x = 0; x < 14; x++) {
+    const i = (y * 14 + x) * 4; if (d.data[i + 3]) { o.data.set(d.data.slice(i, i + 4), i); continue; }
+    if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const xx = x + dx, yy = y + dy; return xx >= 0 && xx < 14 && yy >= 0 && yy < 17 && d.data[(yy * 14 + xx) * 4 + 3]; })) o.data.set([20, 16, 30, 255], i);
+  }
+  g.putImageData(o, 0, 0); return c;
+}
+const TSPR = { down: [0, 1, 2].map(s => trainerSprite('down', s)), up: [0, 1, 2].map(s => trainerSprite('up', s)) };
+const HOME = { x: C, y: C + 66 };
+const trainer = { x: HOME.x, y: HOME.y, dir: 'down', path: [], loc: -1, walk: 0 };
+const polar = (a, r) => ({ x: C + Math.cos(a) * r, y: C + Math.sin(a) * r });
+function arcPts(a0, a1, r) { let d = a1 - a0; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; const n = Math.max(1, Math.ceil(Math.abs(d) * r / 14)); return Array.from({ length: n }, (_, k) => polar(a0 + d * (k + 1) / n, r)); }
+function route(to) {
+  const from = trainer.loc; if (from === to) return;
+  const PR = 66, HA = Math.PI / 2, pts = [];
+  if (from >= 0 && to >= 0) { pts.push(polar(ang(from), RING)); pts.push(...arcPts(ang(from), ang(to), RING)); }
+  else if (from < 0) { pts.push(...arcPts(HA, ang(to), PR)); pts.push(polar(ang(to), RING)); }
+  else { pts.push(polar(ang(from), PR)); pts.push(...arcPts(ang(from), HA, PR)); }
+  if (to >= 0) pts.push(polar(ang(to), RING)); else pts.push({ ...HOME });
+  trainer.path = pts; trainer.loc = to;
+}
+
+// ---------- Canvas / caméra ----------
+const cv = document.getElementById('world'), ctx = cv.getContext('2d');
+let vw = 0, vh = 0, dpr = 1;
+function resize() { dpr = Math.min(2, window.devicePixelRatio || 1); vw = innerWidth; vh = innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; ctx.imageSmoothingEnabled = false; if (!userCam) aim(); }
+const cam = { x: C, y: C, z: .6 }, tgt = { x: C, y: C, z: .6 };
+let cur = 0, userCam = false, sel = null, hover = null;
+const narrow = () => vw < 860;
+function aim() {
+  const n = narrow(), L = sel && !n ? 388 : 10, Rt = n ? 10 : 378, T = n ? 110 : 84, B = n ? Math.min(vh * .26, 230) + 170 : 116;
+  let fx, fy, span;
+  if (cur === 0) { fx = C; fy = C; span = 960; } else { const A = ARENA[cur - 1]; fx = A.x; fy = A.y + 4; span = 240; }
+  const z = Math.min((vw - L - Rt) / span, (vh - T - B) / span);
+  tgt.z = Math.max(.3, Math.min(cur === 0 ? 3 : 5, z));
+  tgt.x = fx + (vw / 2 - (L + vw - Rt) / 2) / tgt.z;
+  tgt.y = fy + (vh / 2 - (T + vh - B) / 2) / tgt.z;
+}
+const toWorld = (sx, sy) => ({ x: cam.x + (sx - vw / 2) / cam.z, y: cam.y + (sy - vh / 2) / cam.z });
+const toScreen = (wx, wy) => ({ x: (wx - cam.x) * cam.z + vw / 2, y: (wy - cam.y) * cam.z + vh / 2 });
+
+// ---------- UI ----------
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+const up = s => String(s).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const num = (pi, mi) => 'N° ' + String(pi * 8 + mi + 1).padStart(3, '0');
+$('legend').innerHTML = Object.values(TYPE).map(t => `<span><i style="background:${t.c}"></i>${t.n}</span>`).join('') + '<span>✨ PARETO</span><span style="color:#d8333f">! ALERTE</span><span style="color:#c06a00">◷ ACTION</span>';
+$('asof').textContent = 'HubSpot ' + asOfTxt;
+const tick = () => { $('time').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+tick(); setInterval(tick, 10000);
+$('badges').innerHTML = `<div class="bdg lg" data-s="0" title="Ligue — objectif">★</div>` + PILLARS.map((p, i) => `<div class="bdg" data-s="${i + 1}" title="Arène ${i + 1} · ${esc(p.name)}" style="background:${BIOME[i].roof}">${i + 1}</div>`).join('');
+$('badges').addEventListener('click', e => { const b = e.target.closest('.bdg'); if (b) go(+b.dataset.s); });
+const hpCol = p => p >= .5 ? '#3fcf6a' : p >= .2 ? '#f3c33b' : '#e5484d';
+const hp = (lbl, val, frac, note, mark) => `<div class="hp"><div class="lbl"><b>${lbl}</b><span>${val}</span></div><div class="bar"><span data-w="${Math.max(2, Math.min(100, frac * 100))}" style="background:${hpCol(frac)}"></span>${mark != null ? `<i style="left:${mark}%"></i>` : ''}</div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
+const lvCount = pi => { const c = { A: 0, S: 0, M: 0 }; let par = 0; PILLARS[pi].moyens.forEach(m => { c[m[1]]++; par += m[2]; }); return [c, par]; };
+function renderPanel() {
+  const el = $('panel');
+  if (cur === 0) {
+    const proj = LIVE.curHeld + LIVE.curToHold;
+    el.innerHTML = `<h2>LIGUE MANDALA</h2><div class="sub">${esc(OBJECTIF.title)}</div>
+      <div class="goal"><small>OBJECTIF DE LA LIGUE</small>${esc(OBJECTIF.big)} · ${esc(OBJECTIF.sub)}</div>
+      ${hp(up(LIVE.curLabel), `${LIVE.curHeld} / ${LIVE.refTarget} held`, LIVE.curHeld / LIVE.refTarget, `${curPct} % · ${LIVE.curToHold} à tenir · projection ${proj}`)}
+      ${hp(up(LIVE.refLabel) + ' (CLOS)', `${LIVE.refHeld} / ${LIVE.refTarget} held`, LIVE.refHeld / LIVE.refTarget, `${refPct} %`)}
+      ${hp('SHOW RATE', `${LIVE.showPct} % → 85 %`, LIVE.showPct / 100, `${LIVE.showHeld} / ${LIVE.showBooked} depuis juin`, 85)}
+      <ul class="chips">${OBJECTIF.chips.map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+      <div class="foot">${esc(OBJECTIF.note)}</div>`;
+  } else {
+    const pi = cur - 1, Pp = PILLARS[pi], [c, par] = lvCount(pi);
+    el.innerHTML = `<h2>ARENE ${pi + 1} · ${esc(up(Pp.name))}</h2><div class="sub">Terrain : ${BIOME[pi].n} · ${par} ✨ Pareto</div>
+      <div class="goal"><small>BADGE A GAGNER</small>${esc(Pp.kpi)}</div>
+      <div class="types">${Object.entries(c).filter(([, v]) => v).map(([k, v]) => `<span class="pill" style="background:${TYPE[k].c}">${v} ${TYPE[k].n}</span>`).join('')}</div>
+      <ul class="mons">${Pp.moyens.map((m, mi) => { const a = ALERTS[pi + '-' + mi]; return `<li data-mi="${mi}" class="${sel && sel.pi === pi && sel.mi === mi ? 'sel' : ''}"><canvas width="18" height="18"></canvas><span class="n">${String(pi * 8 + mi + 1).padStart(3, '0')}</span><span class="nm">${esc(m[0])}</span><span class="fl">${m[2] ? '✨' : ''}${a ? (a.type === 'alert' ? '<b style="color:#d8333f">!</b>' : '<b style="color:#c06a00">◷</b>') : ''}</span><span class="dot" style="background:${TYPE[m[1]].c}"></span></li>`; }).join('')}</ul>`;
+    el.querySelectorAll('.mons li').forEach(li => { const o = monAt(pi, +li.dataset.mi); li.querySelector('canvas').getContext('2d').drawImage(o.spr, 0, 0); li.onclick = () => openCard(pi, +li.dataset.mi); });
+  }
+  requestAnimationFrame(() => el.querySelectorAll('.bar span').forEach(s => s.style.width = s.dataset.w + '%'));
+  el.scrollTop = 0;
+}
+let typing = 0;
+function say(txt) {
+  const el = $('dtext'); clearInterval(typing); let k = 0; el.textContent = '';
+  typing = setInterval(() => { k += 2; el.textContent = txt.slice(0, k); if (k >= txt.length) clearInterval(typing); }, 22);
+}
+function sayFor() {
+  if (sel) { const m = PILLARS[sel.pi].moyens[sel.mi]; say(`${num(sel.pi, sel.mi)} — ${m[0]} ! Type ${TYPE[m[1]].n}${m[2] ? ', prioritaire Pareto ✨' : ''}.`); return; }
+  if (cur === 0) say(`Bienvenue dans la région MANDALA ! Objectif de la Ligue : ${OBJECTIF.big} chaque mois. 8 arènes, 64 créatures. ${LIVE.curLabel} : ${LIVE.curHeld} / ${LIVE.refTarget} held.`);
+  else { const Pp = PILLARS[cur - 1]; say(`ARÈNE ${cur} · ${Pp.name.toUpperCase()} (${BIOME[cur - 1].n}). Badge à gagner : ${Pp.kpi}. Clique une créature pour sa fiche !`); }
+}
+function go(i, keepCard) {
+  cur = (i + NS) % NS; userCam = false;
+  if (!keepCard) { sel = null; $('card').classList.remove('open'); }
+  route(cur - 1); aim(); renderPanel(); sayFor();
+  document.querySelectorAll('.bdg').forEach(b => b.classList.toggle('on', +b.dataset.s === cur));
+}
+function openCard(pi, mi) {
+  sel = { pi, mi };
+  if (cur !== pi + 1) go(pi + 1, true); else { document.querySelectorAll('.mons li').forEach(li => li.classList.toggle('sel', +li.dataset.mi === mi)); }
+  const m = PILLARS[pi].moyens[mi], o = monAt(pi, mi), a = ALERTS[pi + '-' + mi];
+  const sc = $('cSprite').getContext('2d'); sc.clearRect(0, 0, 18, 18); sc.drawImage(o.spr, 0, 0);
+  $('cNum').textContent = num(pi, mi);
+  $('cArena').textContent = `Arène ${pi + 1} · ${PILLARS[pi].name} · ${BIOME[pi].n}`;
+  $('cName').textContent = up(m[0]);
+  $('cType').textContent = 'TYPE ' + TYPE[m[1]].n; $('cType').style.background = TYPE[m[1]].c;
+  $('cShiny').style.display = m[2] ? '' : 'none';
+  $('cQuoi').textContent = m[3]; $('cComment').textContent = m[4];
+  $('cTimeRow').style.display = m[5] ? '' : 'none'; $('cTime').textContent = m[5];
+  $('cKpi').textContent = m[6];
+  $('cSrc').textContent = srcOf(m[0])[0];
+  const st = $('cStatus');
+  st.classList.toggle('on', !!a);
+  if (a) { $('cStT').textContent = a.type === 'alert' ? '! ALERTE - HORS CIBLE' : 'ACTION A FAIRE'; $('cStT').style.color = a.type === 'alert' ? '#d8333f' : '#c06a00'; $('cStM').textContent = a.msg; $('cDone').style.display = a.key ? 'inline-block' : 'none'; }
+  $('cPos').textContent = `${mi + 1} / 8`;
+  $('card').classList.add('open'); $('card').scrollTop = 0;
+  aim(); sayFor();
+}
+function closeCard() { sel = null; $('card').classList.remove('open'); document.querySelectorAll('.mons li').forEach(li => li.classList.remove('sel')); aim(); sayFor(); }
+$('cClose').onclick = closeCard;
+$('cPrev').onclick = () => sel && openCard(sel.pi, (sel.mi + 7) % 8);
+$('cNext').onclick = () => sel && openCard(sel.pi, (sel.mi + 1) % 8);
+$('cDone').onclick = () => { if (!sel) return; const a = ALERTS[sel.pi + '-' + sel.mi]; if (a && a.key) { ackSet(a.key); ALERTS = computeAlerts(); const s = sel; renderPanel(); openCard(s.pi, s.mi); } };
+$('prev').onclick = () => go(cur - 1);
+$('next').onclick = () => go(cur + 1);
+
+// ---------- Entrées ----------
+const intro = $('intro');
+let introOn = !FOND;
+const dismissIntro = () => { if (!introOn) return; introOn = false; intro.classList.add('gone'); };
+if (FOND) intro.remove(); else setTimeout(dismissIntro, 2600);
+addEventListener('keydown', e => {
+  if (introOn) { dismissIntro(); return; }
+  const k = e.key;
+  if (k === 'ArrowRight' || k === ' ' || k === 'PageDown') { e.preventDefault(); go(cur + 1); }
+  else if (k === 'ArrowLeft' || k === 'PageUp') { e.preventDefault(); go(cur - 1); }
+  else if (k === 'Home') go(0);
+  else if (k === 'Escape') { if (sel) closeCard(); else go(0); }
+  else if (k === 'ArrowDown' || k === 'ArrowUp') {
+    e.preventDefault(); const d = k === 'ArrowDown' ? 1 : -1;
+    if (sel) openCard(sel.pi, (sel.mi + d + 8) % 8); else if (cur > 0) openCard(cur - 1, d > 0 ? 0 : 7);
+  }
+  else if (/^[1-8]$/.test(k)) go(+k);
+});
+intro.addEventListener('click', dismissIntro);
+const pick = (sx, sy) => {
+  const w = toWorld(sx, sy);
+  let best = null, bd = 13;
+  MON.forEach(o => { const d = Math.hypot(w.x - o.x, w.y - (o.y - 6)); if (d < bd) { bd = d; best = o; } });
+  if (best) return { mon: best };
+  for (let i = 0; i < NPIL; i++) if (Math.abs(w.x - ARENA[i].x) < 28 && Math.abs(w.y - ARENA[i].y) < 24) return { arena: i };
+  if (Math.abs(w.x - C) < 48 && Math.abs(w.y - C) < 44) return { league: 1 };
+  return null;
+};
+let down = null;
+cv.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener('pointermove', e => {
+  if (down) {
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (!down.moved && Math.hypot(dx, dy) > 5) { down.moved = true; cv.classList.add('drag'); }
+    if (down.moved) { userCam = true; cam.x = tgt.x = down.cx - dx / cam.z; cam.y = tgt.y = down.cy - dy / cam.z; }
+    return;
+  }
+  const h = pick(e.clientX, e.clientY); hover = h && h.mon ? h.mon : null; cv.classList.toggle('hand', !!h);
+});
+cv.addEventListener('pointerup', e => {
+  cv.classList.remove('drag');
+  if (down && !down.moved) {
+    const h = pick(e.clientX, e.clientY);
+    if (h && h.mon) openCard(h.mon.pi, h.mon.mi); else if (h && h.arena != null) go(h.arena + 1); else if (h && h.league) go(0); else if (sel) closeCard();
+  }
+  down = null;
+});
+cv.addEventListener('wheel', e => {
+  e.preventDefault(); userCam = true;
+  const before = toWorld(e.clientX, e.clientY);
+  cam.z = tgt.z = Math.max(.35, Math.min(8, cam.z * Math.exp(-e.deltaY * .0015)));
+  const after = toWorld(e.clientX, e.clientY);
+  cam.x = tgt.x = cam.x + before.x - after.x; cam.y = tgt.y = cam.y + before.y - after.y;
+}, { passive: false });
+addEventListener('resize', resize);
+
+// ---------- Rendu ----------
+const clouds = Array.from({ length: 7 }, (_, k) => ({ x: rng(k + 9)() * W, y: rng(k + 99)() * W, s: .6 + rng(k + 5)() * .8 }));
+function bubble(g, x, y, type) {
+  const col = type === 'alert' ? '#d8333f' : '#ee8a1f';
+  P(g, x - 5, y - 6, 11, 10, '#25202f'); P(g, x - 4, y - 5, 9, 8, '#fff'); P(g, x - 1, y + 4, 3, 2, '#25202f'); P(g, x, y + 3, 1, 2, '#fff');
+  if (type === 'alert') { P(g, x, y - 4, 1, 4, col); P(g, x, y + 1, 1, 1, col); }
+  else { P(g, x - 2, y - 4, 5, 1, col); P(g, x - 2, y + 1, 5, 1, col); P(g, x - 3, y - 3, 1, 4, col); P(g, x + 3, y - 3, 1, 4, col); P(g, x, y - 3, 1, 2, col); P(g, x + 1, y - 1, 1, 1, col); }
+}
+function star(g, x, y, s, c) { P(g, x, y - s, 1, s * 2 + 1, c); P(g, x - s, y, s * 2 + 1, 1, c); }
+let last = performance.now();
+const hour = new Date().getHours();
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  const k = 1 - Math.exp(-dt * 3.2);
+  cam.x += (tgt.x - cam.x) * k; cam.y += (tgt.y - cam.y) * k; cam.z = Math.exp(Math.log(cam.z) + (Math.log(tgt.z) - Math.log(cam.z)) * k);
+  // dresseur
+  if (trainer.path.length) {
+    const p = trainer.path[0], dx = p.x - trainer.x, dy = p.y - trainer.y, d = Math.hypot(dx, dy), sp = 260 * dt;
+    if (Math.abs(dy) > .5) trainer.dir = dy < 0 ? 'up' : 'down';
+    if (d <= sp) { trainer.x = p.x; trainer.y = p.y; trainer.path.shift(); } else { trainer.x += dx / d * sp; trainer.y += dy / d * sp; }
+    trainer.walk += dt * 9;
+  } else { trainer.walk = 0; trainer.dir = trainer.loc >= 0 ? 'up' : 'down'; }
+
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#2b66b6'; ctx.fillRect(0, 0, cv.width, cv.height);
+  const s = dpr * cam.z;
+  ctx.setTransform(s, 0, 0, s, dpr * (vw / 2 - cam.x * cam.z), dpr * (vh / 2 - cam.y * cam.z));
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(terr, 0, 0);
+  // eau scintillante + lave
+  WATER.forEach(([x, y], i) => { const ph = (t * .8 + i * .37) % 3; if (ph < 1) { ctx.fillStyle = `rgba(255,255,255,${.7 - ph * .6})`; ctx.fillRect(x, y + 1, 3, 1); } });
+  LAVA.forEach(([x, y], i) => { const ph = (t * 1.3 + i * .53) % 2; if (ph < .6) { ctx.fillStyle = '#ffe08a'; ctx.fillRect(x + 1, y + 1, 2, 2); } });
+  // créatures
+  const items = [...MON.map(o => ({ y: o.y, o })), { y: trainer.y, tr: 1 }].sort((a, b) => a.y - b.y);
+  items.forEach(it => {
+    if (it.tr) {
+      const fr = trainer.walk ? 1 + (Math.floor(trainer.walk) % 2) : 0;
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(Math.round(trainer.x) - 5, Math.round(trainer.y) - 1, 10, 2);
+      ctx.drawImage(TSPR[trainer.dir][fr], Math.round(trainer.x) - 7, Math.round(trainer.y) - 16); return;
+    }
+    const o = it.o, m = o.m, isSel = sel && sel.pi === o.pi && sel.mi === o.mi, isHov = hover === o;
+    const hopT = (t * 1.1 + o.ph) % 4.5, hop = isSel ? Math.abs(Math.sin(t * 6)) * 4 : hopT < .5 ? Math.sin(hopT / .5 * Math.PI) * 3 : 0;
+    const x = Math.round(o.x), y = Math.round(o.y);
+    if (o.pi === 1) { const rp = (t * 1.2 + o.ph) % 2; ctx.strokeStyle = `rgba(255,255,255,${.6 - rp * .3})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(x, y + 1, 8 + rp * 3, 3 + rp, 0, 0, 7); ctx.stroke(); P(ctx, x - 7, y - 1, 14, 3, '#3a9a4a'); P(ctx, x - 6, y - 2, 12, 1, '#5cc06a'); }
+    ctx.fillStyle = TYPE[m[1]].c; ctx.globalAlpha = .85; ctx.beginPath(); ctx.ellipse(x, y + 1, 8, 2.6, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.drawImage(o.spr, x - 9, y - 17 - Math.round(hop));
+    if (m[2] && (t * 1.5 + o.ph) % 2 < 1.1) { const sp = ((t * 1.5 + o.ph) % 2) / 1.1; star(ctx, x - 9 + Math.round(sp * 4), y - 18 + Math.round(sp * 2), sp < .5 ? 1 : 2, '#fff7a8'); star(ctx, x + 8, y - 8 - Math.round(sp * 3), 1, '#ffe14d'); }
+    const a = ALERTS[o.pi + '-' + o.mi]; if (a) bubble(ctx, x + 8, y - 20 + Math.round(Math.sin(t * 4 + o.ph) * 1.2), a.type);
+    if (isSel || isHov) { const ay = y - 26 - Math.round(Math.abs(Math.sin(t * 5)) * 3); P(ctx, x - 3, ay, 7, 2, '#d8333f'); P(ctx, x - 2, ay + 2, 5, 1, '#d8333f'); P(ctx, x - 1, ay + 3, 3, 1, '#d8333f'); P(ctx, x, ay + 4, 1, 1, '#d8333f'); }
+  });
+  // nuages (ombres)
+  clouds.forEach(c => { const cx = ((c.x + t * 8 * c.s) % (W + 300)) - 150, cy = c.y; ctx.fillStyle = 'rgba(20,30,60,.06)'; ctx.beginPath(); ctx.ellipse(cx, cy, 70 * c.s, 30 * c.s, 0, 0, 7); ctx.ellipse(cx + 40 * c.s, cy - 10 * c.s, 50 * c.s, 26 * c.s, 0, 0, 7); ctx.fill(); });
+
+  // étiquettes écran
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const label = (txt, x, y, bg, fg, size) => {
+    ctx.font = `${size}px "Press Start 2P", monospace`; const w = ctx.measureText(txt).width + 10, h = size + 9;
+    ctx.fillStyle = '#25202f'; ctx.fillRect(Math.round(x - w / 2) - 2, Math.round(y - h) - 2, w + 4, h + 4);
+    ctx.fillStyle = bg; ctx.fillRect(Math.round(x - w / 2), Math.round(y - h), w, h);
+    ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, Math.round(x), Math.round(y - h / 2 + 1));
+  };
+  if (cam.z < 1.6) {
+    ARENA.forEach((A, i) => { const p = toScreen(A.x, A.y - 28); label(`${i + 1} · ${up(PILLARS[i].name)}`, p.x, p.y, i + 1 === cur ? '#f3c33b' : '#f8f6ec', '#25202f', 8); });
+    const p = toScreen(C, C - 62); label('LIGUE MANDALA', p.x, p.y, '#f3c33b', '#25202f', 9);
+  } else {
+    MON.forEach(o => {
+      if (!(o.pi === cur - 1 || hover === o)) return;
+      const p = toScreen(o.x, o.y + 4); const nm = o.m[0].length > 17 ? o.m[0].slice(0, 16) + '…' : o.m[0];
+      label(hover === o || (sel && sel.pi === o.pi && sel.mi === o.mi) ? o.m[0] : nm, p.x, p.y + 20, sel && sel.pi === o.pi && sel.mi === o.mi ? '#f3c33b' : 'rgba(248,246,236,.92)', '#25202f', 7);
+    });
+  }
+  // jour / nuit (heure réelle)
+  if (hour >= 20 || hour < 7) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#7b86c9'; ctx.fillRect(0, 0, vw, vh); ctx.globalCompositeOperation = 'source-over'; }
+  else if (hour >= 17) { ctx.fillStyle = 'rgba(255,140,60,.10)'; ctx.fillRect(0, 0, vw, vh); }
+  requestAnimationFrame(frame);
+}
+
+resize();
+cam.x = C; cam.y = C; cam.z = tgt.z * .6;
+go(0);
+document.fonts && document.fonts.ready.then(() => {});
+requestAnimationFrame(frame);
+
+// ---------- Mode fond : ?mode=fond (&delay=8) ----------
+if (FOND) {
+  const SEQ = [{ s: 0 }];
+  PILLARS.forEach((P_, pi) => { SEQ.push({ s: pi + 1 }); P_.moyens.forEach((_, mi) => SEQ.push({ s: pi + 1, c: mi })); });
+  let k = 0; const delay = Math.max(3, +(params.get('delay') || 8)) * 1000;
+  setInterval(() => { k = (k + 1) % SEQ.length; const q = SEQ[k]; if (q.c != null) openCard(q.s - 1, q.c); else go(q.s); }, delay);
+}
+</script>
+</body>
+</html>

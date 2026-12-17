@@ -34,6 +34,18 @@ Après 20 s d'inactivité, la caméra reprend une rotation automatique lente.
 
 Les données sont dans les blocs `OBJECTIF` et `PILLARS` en haut du script de `index.html`. Un moyen = `[nom, niveau, pareto, quoi, comment, timebox, kpi]` (niveau : `A` auto · `S` semi-auto · `M` manuel ; pareto : `1` ou `0`). Chaque pilier compte 8 moyens.
 
+## 🎮 Version 2 — Mandala Dex (`pokemon.html`)
+
+Même contenu et mêmes chiffres HubSpot (`live.json`), en **carte de région pixel-art façon jeu de monstres** :
+
+- **Ligue au centre** = l'objectif, avec les chiffres en barres de PV (held du mois, mois clos, show rate)
+- **8 arènes** = les 8 piliers, chacune avec son terrain (désert, lac, forêt, montagne, prairie, cité, toundra, volcan) et son badge à gagner (le KPI)
+- **64 créatures** (sprites originaux générés) = les 64 moyens. Ombre colorée = type (vert auto · orange semi-auto · gris manuel), ✨ = Pareto, bulle `!` = alerte, bulle horloge = action à faire
+- **Clic sur une créature** → fiche Dex : QUOI / COMMENT / TIMEBOX / KPI / SUIVI
+- Le dresseur marche d'arène en arène ; teinte jour / nuit selon l'heure réelle
+- Contrôles : `←` `→` arènes · `↑` `↓` créatures · `1`–`8` arène directe · `Échap` · glisser / molette pour la carte
+- **Mode fond** : `pokemon.html?mode=fond&delay=8`
+
 ## 🖥️ Fond d'écran / économiseur d'écran (macOS)
 
 ```bash
@@ -59,7 +71,8 @@ Installe un petit serveur local (lancé à la connexion), Plash (fond d'écran a
 
 ```
 presentation/
-├── index.html   # La présentation complète
+├── index.html   # La présentation complète (galaxie 3D)
+├── pokemon.html # Version 2 : Mandala Dex (pixel-art)
 ├── vendor/      # Three.js embarqué
 ├── mac/         # install.sh / uninstall.sh (fond d'écran + économiseur)
 └── README.md
