@@ -40,7 +40,7 @@ Même contenu et mêmes chiffres HubSpot (`live.json`), en **carte de région pi
 
 - **Ligue au centre** = l'objectif, avec les chiffres en barres de PV (held du mois, mois clos, show rate)
 - **8 arènes** = les 8 piliers, chacune avec son terrain (désert, lac, forêt, montagne, prairie, cité, toundra, volcan) et son badge à gagner (le KPI)
-- **64 créatures** (sprites originaux générés) = les 64 moyens. Ombre colorée = type (vert auto · orange semi-auto · gris manuel), ✨ = Pareto, bulle `!` = alerte, bulle horloge = action à faire
+- **64 créatures** = les 64 moyens : 8 espèces originales dessinées à la main (une par arène : Dunarmo, Nagelle, Hiboulet, Chevroc, Butinou, Robotik, Phoquin, Magmou), palette Game Boy Color par type (vert + marque éclair = auto, orange + pousse = semi-auto, gris = manuel), un accessoire par créature (casque d’appel, écharpe, lunettes…), forme évoluée avec ailes et couronne pour les cases Pareto. Ombre colorée = type (vert auto · orange semi-auto · gris manuel), ✨ = Pareto, bulle `!` = alerte, bulle horloge = action à faire
 - **Clic sur une créature** → fiche Dex : QUOI / COMMENT / TIMEBOX / KPI / SUIVI
 - Le dresseur marche d'arène en arène ; teinte jour / nuit selon l'heure réelle
 - Contrôles : `←` `→` arènes · `↑` `↓` créatures · `1`–`8` arène directe · `Échap` · glisser / molette pour la carte
