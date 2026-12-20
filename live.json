@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-20T22:30:00Z",
+  "asOf": "2026-12-20T23:30:00Z",
   "refLabel": "Novembre",
   "refHeld": 25,
   "refTarget": 40,
@@ -9,23 +9,23 @@
   "showPct": 78,
   "showHeld": 116,
   "showBooked": 149,
-  "week": "S50",
-  "callsAvg": 239,
-  "minAvg": 233,
+  "week": "S51",
+  "callsAvg": 164,
+  "minAvg": 128,
   "callsBySdr": {
-    "Corentin": 306,
-    "Estelle": 214,
-    "Adrien": 196
+    "Corentin": 274,
+    "Estelle": 80,
+    "Adrien": 138
   },
-  "prevWeek": "S49",
-  "heldPrevWeek": 4,
-  "heldWeek": 3,
+  "prevWeek": "S50",
+  "heldPrevWeek": 3,
+  "heldWeek": 1,
   "refBySdr": {
     "Adrien": 9,
     "Estelle": 9,
     "Corentin": 7
   },
   "demosToday": 0,
-  "demosJ1": 0,
-  "demosJ2": 1
+  "demosJ1": 1,
+  "demosJ2": 0
 }
