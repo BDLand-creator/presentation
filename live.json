@@ -1,5 +1,5 @@
 {
-  "asOf": "2026-12-21T22:29:00Z",
+  "asOf": "2026-12-21T23:29:00Z",
   "refLabel": "Novembre",
   "refHeld": 25,
   "refTarget": 40,
@@ -25,7 +25,7 @@
     "Estelle": 9,
     "Corentin": 7
   },
-  "demosToday": 0,
-  "demosJ1": 1,
+  "demosToday": 1,
+  "demosJ1": 0,
   "demosJ2": 0
 }
