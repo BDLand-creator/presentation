@@ -1,10 +1,10 @@
 {
-  "asOf": "2026-12-31T22:29:00Z",
+  "asOf": "2026-12-31T23:29:00Z",
   "refLabel": "Novembre",
   "refHeld": 25,
   "refTarget": 40,
   "curLabel": "Décembre",
-  "curHeld": 4,
+  "curHeld": 8,
   "curToHold": 3,
   "showPct": 79,
   "showHeld": 118,
